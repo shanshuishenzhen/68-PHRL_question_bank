@@ -98,11 +98,23 @@ class PaperGenerator:
         
         # 按题库筛选（新增）
         if rule.get('bank_id'):
-            query = query.filter(Question.bank_id == rule['bank_id'])
+            # 通过题库名称查找题库ID，然后筛选题目
+            from models import QuestionBank
+            bank = self.db_session.query(QuestionBank).filter(QuestionBank.题库名称 == rule['bank_id']).first()
+            if bank:
+                query = query.filter(Question.question_bank_id == bank.id)
+            else:
+                # 如果找不到题库，返回空结果
+                return []
         
-        # 按题型筛选
+        # 按题型筛选 - 精确匹配题型代码，支持 "B" 匹配 "B（单选题）" 格式
         if rule.get('question_type'):
-            query = query.filter(Question.question_type_code == rule['question_type'])
+            rule_type = rule['question_type'].strip()
+            # 使用 LIKE 查询来匹配题型代码，支持括号格式
+            # 匹配 "B" 或 "B（单选题）" 等格式
+            query = query.filter(
+                Question.question_type_code.like(f"{rule_type}%")
+            )
         
         # 按难度筛选
         if rule.get('difficulty'):
@@ -154,56 +166,7 @@ class PaperGenerator:
             }
         ]
     
-    def generate_paper_by_difficulty_distribution(self,
-                                                paper_name: str,
-                                                paper_description: str = "",
-                                                total_score: float = 100.0,
-                                                duration: int = 120,
-                                                difficulty_distribution: Optional[Dict[str, float]] = None) -> Paper:
-        """
-        按难度分布生成试卷
-        
-        Args:
-            paper_name: 试卷名称
-            paper_description: 试卷描述
-            total_score: 试卷总分
-            duration: 考试时长（分钟）
-            difficulty_distribution: 难度分布，格式：{"1": 0.1, "2": 0.2, "3": 0.4, "4": 0.2, "5": 0.1}
-        """
-        if difficulty_distribution is None:
-            difficulty_distribution = {"1": 0.1, "2": 0.2, "3": 0.4, "4": 0.2, "5": 0.1}
-        
-        # 计算每种难度的题目数量
-        total_questions = 25  # 默认总题数
-        difficulty_counts = {}
-        for difficulty, ratio in difficulty_distribution.items():
-            difficulty_counts[difficulty] = int(total_questions * ratio)
-        
-        # 构建规则
-        rules = []
-        question_types = ["B", "G", "C", "T", "D"]  # 支持的题型
-        scores = {"B": 4.0, "G": 6.0, "C": 2.0, "T": 4.0, "D": 8.0}  # 各题型分值
-        
-        for difficulty, count in difficulty_counts.items():
-            if count > 0:
-                # 为每种难度分配题型
-                for i, question_type in enumerate(question_types):
-                    if i < count:
-                        rules.append({
-                            "question_type": question_type,
-                            "difficulty": difficulty,
-                            "count": 1,
-                            "score_per_question": scores[question_type],
-                            "section_name": f"难度{difficulty}-{self._get_question_type_name(question_type)}"
-                        })
-        
-        return self.generate_paper_by_rules(
-            paper_name=paper_name,
-            paper_description=paper_description,
-            total_score=total_score,
-            duration=duration,
-            rules=rules
-        )
+
     
     def _get_question_type_name(self, question_type_code: str) -> str:
         """获取题型名称，能处理 'B' 或 'B（单选题）' 等格式"""
@@ -460,6 +423,7 @@ class PaperGenerator:
             score = rule['score_per_question']
 
             # 核心修改：通过JOIN和题库名称筛选题目
+            # 支持题型代码的模糊匹配，如B匹配B（单选题）
             base_query = self.db_session.query(Question).join(QuestionBank).filter(
                 QuestionBank.题库名称 == str(bank_name),
                 Question.question_type_code.startswith(q_type)
@@ -509,52 +473,30 @@ class PaperGenerator:
                 print(f"\n=== 题型 {q_type} 知识点分配 ===")
                 print(f"题型需求: {count}道题")
                 
-                # 计算当前题型在全局分配中的比例
-                type_ratio = count / total_questions
-                print(f"题型比例: {type_ratio:.2%}")
+                # 直接按照模板中指定的精确数量分配，不使用比例计算
+                print(f"题型需求: {count}道题")
                 
-                # 真正的按比例分配策略：确保各题型分配总和严格等于全局需求
+                # 简化的精确数量分配策略：直接使用全局分配的剩余数量
                 type_level3_allocations = {}
                 
-                # 第一步：按比例计算每个三级代码在当前题型中的基础分配
+                # 直接分配：按照全局分配中每个三级代码的剩余数量进行分配
                 remaining_count = count
                 for level3_code, global_allocation in global_level3_allocations.items():
-                    global_count = global_allocation['total_count']
                     remaining_to_allocate = global_allocation['remaining_to_allocate']
                     
-                    # 按比例计算当前题型应分配的数量
-                    if remaining_to_allocate > 0:
-                        exact_allocation = global_count * type_ratio
-                        base_allocation = int(exact_allocation)  # 向下取整
-                        # 确保不超过剩余可分配数量
-                        base_allocation = min(base_allocation, remaining_to_allocate)
+                    # 直接分配剩余数量，不进行比例计算
+                    if remaining_to_allocate > 0 and remaining_count > 0:
+                        # 分配数量不超过剩余需求和当前题型剩余数量
+                        allocated_count = min(remaining_to_allocate, remaining_count)
                     else:
-                        base_allocation = 0
-                        exact_allocation = 0
+                        allocated_count = 0
                     
                     type_level3_allocations[level3_code] = {
-                        'base_count': base_allocation,
-                        'exact_count': exact_allocation,
-                        'remainder': exact_allocation - base_allocation if exact_allocation > base_allocation else 0,
-                        'global_count': global_count,
+                        'base_count': allocated_count,
+                        'global_count': global_allocation['total_count'],
                         'remaining_to_allocate': remaining_to_allocate
                     }
-                    remaining_count -= base_allocation
-                
-                # 第二步：将剩余题目按余数大小分配
-                if remaining_count > 0:
-                    # 只考虑还有剩余可分配数量的三级代码
-                    candidates = [(k, v) for k, v in type_level3_allocations.items() 
-                                if v['remaining_to_allocate'] > v['base_count'] and v['remainder'] > 0]
-                    candidates.sort(key=lambda x: x[1]['remainder'], reverse=True)
-                    
-                    for i in range(min(remaining_count, len(candidates))):
-                        level3_code = candidates[i][0]
-                        if type_level3_allocations[level3_code]['base_count'] < type_level3_allocations[level3_code]['remaining_to_allocate']:
-                            type_level3_allocations[level3_code]['base_count'] += 1
-                            remaining_count -= 1
-                            if remaining_count == 0:
-                                break
+                    remaining_count -= allocated_count
                 
                 # 更新全局分配记录
                 for level3_code, allocation in type_level3_allocations.items():
@@ -757,47 +699,79 @@ class PaperGenerator:
         except Exception as e:
             print(f"重复率验证失败: {e}")
     
-    def get_level3_code_statistics(self, paper_id: str) -> Dict:
-        """获取试卷中题目的三级代码统计信息"""
+    def get_level3_code_statistics(self, paper_data) -> Dict:
+        """
+        获取试卷中题目的三级代码统计信息
         
-        paper = self.db_session.query(Paper).filter(Paper.id == paper_id).first()
-        if not paper:
-            return {}
+        Args:
+            paper_data: 可以是试卷ID（字符串）或试卷数据字典
         
-        paper_questions = self.db_session.query(PaperQuestion).filter(
-            PaperQuestion.paper_id == paper_id
-        ).all()
+        Returns:
+            Dict: 包含三级代码统计信息的字典，格式：
+            {
+                "stats": {"B-C-A": 5, "A-B-C": 3, ...},  # 各三级代码的题目数量
+                "total": 25,  # 总题目数
+                "proportions": {"B-C-A": 20.0, "A-B-C": 12.0, ...}  # 各三级代码的比例
+            }
+        """
+        
+        # 判断输入类型
+        if isinstance(paper_data, str):
+            # 如果是字符串，作为paper_id处理
+            paper_id = paper_data
+            paper = self.db_session.query(Paper).filter(Paper.id == paper_id).first()
+            if not paper:
+                return {"stats": {}, "total": 0, "proportions": {}}
+            
+            paper_questions = self.db_session.query(PaperQuestion).filter(
+                PaperQuestion.paper_id == paper_id
+            ).all()
+            
+            question_ids = [pq.question.id for pq in paper_questions]
+            
+        elif isinstance(paper_data, dict) and 'questions' in paper_data:
+            # 如果是字典，直接从questions字段获取题目ID
+            question_ids = [q['id'] for q in paper_data['questions']]
+            
+        else:
+            return {"stats": {}, "total": 0, "proportions": {}}
         
         # 统计三级代码分布
         level3_code_stats = {}
-        total_questions = len(paper_questions)
+        total_questions = len(question_ids)
         
-        for pq in paper_questions:
-            question = pq.question
+        for question_id in question_ids:
             try:
                 # 解析题目ID，提取三级代码
-                # 使用正确的9段题目ID解析格式：BWGL-3-LL-B-A-A-A-001-001
-                # 第1-3段为题库名称代码，第4段为题型代码缩写（B-单选题），第5-7段为三级代码，第8段为知识点代码，第9段为顺序号
-                parts = question.id.split('-')
+                # 题目ID格式：SPCT-4-LL-B-B-C-A-002-002
+                # 第1-3段为题库名称代码，第4段为题型代码，第5-7段为三级代码，第8段为知识点代码，第9段为顺序号
+                parts = question_id.split('-')
                 if len(parts) >= 9:
-                    # 构建三级代码（第5-7段，例如：A-A-A）
+                    # 构建三级代码（第5-7段，例如：B-C-A）
                     level3_code = f"{parts[4]}-{parts[5]}-{parts[6]}"
                     
                     # 更新统计信息
                     if level3_code not in level3_code_stats:
                         level3_code_stats[level3_code] = 0
                     level3_code_stats[level3_code] += 1
+                else:
+                    print(f"题目ID格式不正确: {question_id}, 段数: {len(parts)}")
             except Exception as e:
-                print(f"解析题目ID失败: {question.id}, 错误: {e}")
+                print(f"解析题目ID失败: {question_id}, 错误: {e}")
                 continue
         
         # 计算比例
-        level3_code_proportion = {}
-        for code, count in level3_code_stats.items():
-            proportion = round((count / total_questions) * 100, 1) if total_questions > 0 else 0
-            level3_code_proportion[code] = proportion
+        proportions = {}
+        if total_questions > 0:
+            for code, count in level3_code_stats.items():
+                proportions[code] = round((count / total_questions) * 100, 1)
         
-        return level3_code_proportion
+        # 返回详细统计信息
+        return {
+            "stats": level3_code_stats,  # 计数
+            "total": total_questions,  # 总题目数
+            "proportions": proportions  # 比例
+        }
     
     def export_paper_to_docx(self, paper_id: str):
         """将试卷导出为 DOCX 格式，包含题型分组和格式化标题"""
@@ -867,3 +841,63 @@ class PaperGenerator:
         doc.save(output)
         output.seek(0)
         return output
+
+    def calculate_papers_repeat_rates(self, paper_ids: list) -> list:
+        """
+        计算多套试卷之间的重复率
+        
+        Args:
+            paper_ids: 试卷ID列表
+            
+        Returns:
+            list: 包含重复率信息的列表，每个元素包含paper1_name, paper2_name, repeat_rate
+        """
+        try:
+            repeat_rates = []
+            
+            # 获取所有试卷信息
+            papers_info = {}
+            for paper_id in paper_ids:
+                paper = self.db_session.query(Paper).filter(Paper.id == paper_id).first()
+                if paper:
+                    # 获取试卷题目ID
+                    paper_questions = self.db_session.query(PaperQuestion).filter(
+                        PaperQuestion.paper_id == paper_id
+                    ).all()
+                    question_ids = set(pq.question_id for pq in paper_questions)
+                    papers_info[paper_id] = {
+                        'name': paper.name,
+                        'question_ids': question_ids
+                    }
+            
+            # 计算两两之间的重复率
+            paper_ids_list = list(papers_info.keys())
+            for i in range(len(paper_ids_list)):
+                for j in range(i + 1, len(paper_ids_list)):
+                    paper1_id = paper_ids_list[i]
+                    paper2_id = paper_ids_list[j]
+                    
+                    paper1_info = papers_info[paper1_id]
+                    paper2_info = papers_info[paper2_id]
+                    
+                    # 计算重复题目数量
+                    common_questions = paper1_info['question_ids'].intersection(paper2_info['question_ids'])
+                    
+                    # 计算重复率（基于较小试卷的题目数量）
+                    min_questions = min(len(paper1_info['question_ids']), len(paper2_info['question_ids']))
+                    repeat_rate = len(common_questions) / min_questions if min_questions > 0 else 0
+                    
+                    repeat_rates.append({
+                        'paper1_name': paper1_info['name'],
+                        'paper2_name': paper2_info['name'],
+                        'repeat_rate': repeat_rate,
+                        'common_count': len(common_questions),
+                        'paper1_count': len(paper1_info['question_ids']),
+                        'paper2_count': len(paper2_info['question_ids'])
+                    })
+            
+            return repeat_rates
+            
+        except Exception as e:
+            print(f"计算试卷重复率失败: {e}")
+            return []

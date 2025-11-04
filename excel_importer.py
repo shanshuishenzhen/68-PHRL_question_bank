@@ -44,7 +44,41 @@ REQUIRED_FIELDS = ['题库名称', '题型代码', '试题（题干）', '正确
 
 # 从standard_field_config.json加载标准配置
 import json
-with open('standard_field_config.json', 'r', encoding='utf-8') as f:
+import sys
+
+def get_resource_path(relative_path):
+    """获取资源文件的绝对路径，兼容PyInstaller打包后的环境"""
+    try:
+        # PyInstaller创建临时文件夹，并将路径存储在_MEIPASS中
+        base_path = sys._MEIPASS
+        resource_path = os.path.join(base_path, relative_path)
+        if os.path.exists(resource_path):
+            return resource_path
+    except Exception:
+        pass
+    
+    # 尝试多个可能的路径
+    possible_paths = [
+        # 开发环境下使用脚本所在目录
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), relative_path),
+        # 当前工作目录
+        os.path.join(os.getcwd(), relative_path),
+        # 可执行文件所在目录
+        os.path.join(os.path.dirname(sys.executable), relative_path),
+        # 相对路径
+        relative_path
+    ]
+    
+    for path in possible_paths:
+        if os.path.exists(path):
+            return path
+    
+    # 如果都找不到，抛出详细错误信息
+    raise FileNotFoundError(f"无法找到资源文件: {relative_path}。已尝试的路径: {possible_paths}")
+
+# 获取配置文件路径
+config_path = get_resource_path('standard_field_config.json')
+with open(config_path, 'r', encoding='utf-8') as f:
     config = json.load(f)
 
 # 标准配置
@@ -353,7 +387,7 @@ def import_questions_from_excel(file_path, db_session):
 def main():
     """主函数 - 用于测试"""
     # 数据库连接
-    engine = create_engine('sqlite:///question_bank.db')
+    engine = create_engine('sqlite:///local_dev.db')
     Session = sessionmaker(bind=engine)
     session = Session()
     

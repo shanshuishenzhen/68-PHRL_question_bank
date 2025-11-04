@@ -228,14 +228,52 @@ def check_port(port=5000):
         return True
 
 def open_browser():
-    """延迟打开浏览器"""
-    time.sleep(3)  # 等待服务器启动
+    """延迟打开浏览器并容错处理
+    - 等待端口可用（最多10秒）
+    - 在Windows下优先使用 os.startfile，其次使用 `start` 命令
+    - 其他平台回退到 webbrowser.open
+    """
+    url = 'http://127.0.0.1:5000'
+    
+    # 等待服务端口可用
     try:
-        webbrowser.open('http://localhost:5000')
+        import socket
+        for _ in range(20):  # 最长等待约10秒
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.settimeout(0.5)
+                if s.connect_ex(('127.0.0.1', 5000)) == 0:
+                    break
+            time.sleep(0.5)
+    except Exception:
+        # 端口检测失败不影响后续打开浏览器的尝试
+        pass
+    
+    try:
+        if platform.system() == 'Windows':
+            # 1) 尝试使用 Windows 的关联打开
+            try:
+                os.startfile(url)  # type: ignore[attr-defined]
+                safe_print("🌐 已自动打开浏览器访问系统")
+                return
+            except Exception:
+                pass
+            
+            # 2) 使用 cmd 的 start 命令
+            try:
+                subprocess.run(f'start "" "{url}"', shell=True, check=False)
+                safe_print("🌐 已自动打开浏览器访问系统")
+                return
+            except Exception:
+                pass
+        
+        # 3) 通用回退：webbrowser.open
+        opened = webbrowser.open(url)
+        if not opened:
+            raise RuntimeError('webbrowser.open 返回 False')
         safe_print("🌐 已自动打开浏览器访问系统")
     except Exception as e:
         safe_print(f"⚠️  自动打开浏览器失败: {e}")
-        safe_print("   请手动访问: http://localhost:5000")
+        safe_print(f"   请手动访问: {url}")
 
 def start_application():
     """启动应用程序"""

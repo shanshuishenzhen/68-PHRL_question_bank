@@ -19,6 +19,7 @@ import json
 from openpyxl import Workbook
 from docx import Document
 from json_importer import import_questions_from_json
+import sys
 
 app = Flask(__name__)
 # 使用固定的secret_key，避免重启后会话失效导致的错误
@@ -35,8 +36,31 @@ def inject_csrf_token():
     return dict(csrf_token=lambda: generate_csrf())
 
 # 数据库配置
-# 优先使用环境变量，没有则使用SQLite作为开发数据库
-DATABASE_URL = os.environ.get('DATABASE_URL', 'sqlite:///local_dev.db')
+# 优先使用环境变量；否则使用固定的绝对路径，并自动创建目录
+
+def get_fixed_db_url():
+    """获取SQLite数据库URL
+    - 若设置了环境变量DATABASE_URL，优先使用
+    - 打包为EXE运行时，固定使用EXE同目录下 data/phrl.db
+    - 开发环境下，使用 d:\\68-PHRL_question_bank\\data\\phrl.db
+    """
+    try:
+        if getattr(sys, 'frozen', False):
+            # PyInstaller打包后的运行环境，sys.executable指向exe文件
+            base_dir = os.path.dirname(sys.executable)
+        else:
+            # 开发环境：固定为项目根目录所在盘符路径
+            base_dir = r"d:\\68-PHRL_question_bank"
+    except Exception:
+        base_dir = r"d:\\68-PHRL_question_bank"
+    data_dir = os.path.join(base_dir, "data")
+    os.makedirs(data_dir, exist_ok=True)
+    db_path = os.path.join(data_dir, "phrl.db")
+    return f"sqlite:///{db_path}"
+
+# 在打包环境中强制使用固定路径，避免环境变量影响
+IS_FROZEN = getattr(sys, 'frozen', False)
+DATABASE_URL = get_fixed_db_url() if IS_FROZEN else os.environ.get('DATABASE_URL', get_fixed_db_url())
 
 try:
     # 配置SQLite连接参数以避免数据库锁定问题
@@ -1395,96 +1419,112 @@ def paper_level3_code_stats(paper_id):
         
         # 获取三级代码统计信息
         generator = PaperGenerator(db_session)
-        level3_stats = generator.get_level3_code_statistics(paper_id)
+        level3_result = generator.get_level3_code_statistics(paper_id)
+        level3_stats = level3_result.get("stats", {})  # 兼容旧格式
         
     except Exception as e:
         flash(f"获取三级代码统计失败: {e}", "error")
     finally:
         close_db(db_session)
     
-    # 尝试从最近的组卷规则文件中读取知识点分布配置
+    # 尝试从题库模板文件中读取知识点分布配置
     knowledge_distribution = {}
     try:
         import pandas as pd
         import glob
-        # 查找最近的组卷规则文件（包括uploads和templates文件夹），排除临时文件
-        rule_files = [f for f in glob.glob('uploads/*.xlsx') + glob.glob('templates/*.xlsx') if not os.path.basename(f).startswith('~$')]
-        if rule_files:
-            # 优先选择组卷规则模板文件
-            template_file = None
-            for f in rule_files:
-                if '组卷规则模板.xlsx' in f:
-                    template_file = f
-                    break
-            latest_file = template_file if template_file else max(rule_files, key=os.path.getctime)
+        # 直接使用题库模板文件
+        template_file = 'templates/题库模板.xlsx'
+        if os.path.exists(template_file):
+            latest_file = template_file
+        else:
+            # 如果题库模板不存在，查找其他可用的模板文件作为备选
+            rule_files = [f for f in glob.glob('uploads/*.xlsx') + glob.glob('templates/*.xlsx') if not os.path.basename(f).startswith('~$')]
+            latest_file = max(rule_files, key=os.path.getctime) if rule_files else None
+        
+        if latest_file:
             try:
-                df2 = pd.read_excel(latest_file, sheet_name='知识点分布', dtype=str, engine='openpyxl')
-                # 处理列名
-                df2.columns = [col.split('\n')[0].strip().replace(' ', '').replace('　', '') if isinstance(col, str) and '\n' in col else str(col).strip().replace(' ', '').replace('　', '') for col in df2.columns]
-                
-                # 标准化列名
-                header_map = {
-                    '1级代码': ['1级代码', '一级代码', '1级 代码'],
-                    '1级比重(%)': ['1级比重(%)', '一级比重(%)', '1级比重%', '一级比重%'],
-                    '2级代码': ['2级代码', '二级代码', '2级 代码'],
-                    '2级比重(%)': ['2级比重(%)', '二级比重(%)', '2级比重%', '二级比重%'],
-                    '3级代码': ['3级代码', '三级代码', '3级 代码'],
-                    '3级比重(%)': ['3级比重(%)', '三级比重(%)', '3级比重%', '三级比重%'],
-                }
-                
-                new_columns = {}
-                for std_col, aliases in header_map.items():
-                    for col in df2.columns:
-                        if col in aliases:
-                            new_columns[col] = std_col
-                df2 = df2.rename(columns=new_columns)
-                
-                if not df2.empty:
-                    for _, row in df2.iterrows():
-                        if row.isnull().all():
-                            continue
-                        
-                        # 安全地获取各级代码，处理nan值
-                        try:
-                            l3_code_raw = str(row.get('3级代码', '')).strip()
-                            l3r = row.get('3级比重(%)', 0)
-                            
-                            # 跳过表头行
-                            if l3_code_raw in ['Level 3 Code', '3级代码', 'Level3Code']:
+                # 如果是题库模板，从题库工作表中提取三级代码信息
+                if '题库模板.xlsx' in latest_file:
+                    df2 = pd.read_excel(latest_file, sheet_name='题库', dtype=str, engine='openpyxl')
+                    # 从题库中提取唯一的三级代码（认定点代码）
+                    if '认定点代码' in df2.columns:
+                        unique_codes = df2['认定点代码'].dropna().unique()
+                        # 为每个三级代码设置默认比重
+                        for code in unique_codes:
+                            if code and str(code).strip():
+                                knowledge_distribution[str(code).strip()] = {
+                                    'weight': 100.0 / len(unique_codes),  # 平均分配比重
+                                    'description': f'认定点代码: {code}'
+                                }
+                else:
+                    # 原有的知识点分布工作表处理逻辑
+                    df2 = pd.read_excel(latest_file, sheet_name='知识点分布', dtype=str, engine='openpyxl')
+                    # 处理列名
+                    df2.columns = [col.split('\n')[0].strip().replace(' ', '').replace('　', '') if isinstance(col, str) and '\n' in col else str(col).strip().replace(' ', '').replace('　', '') for col in df2.columns]
+                    
+                    # 标准化列名
+                    header_map = {
+                        '1级代码': ['1级代码', '一级代码', '1级 代码'],
+                        '1级比重(%)': ['1级比重(%)', '一级比重(%)', '1级比重%', '一级比重%'],
+                        '2级代码': ['2级代码', '二级代码', '2级 代码'],
+                        '2级比重(%)': ['2级比重(%)', '二级比重(%)', '2级比重%', '二级比重%'],
+                        '3级代码': ['3级代码', '三级代码', '3级 代码'],
+                        '3级比重(%)': ['3级比重(%)', '三级比重(%)', '3级比重%', '三级比重%'],
+                    }
+                    
+                    new_columns = {}
+                    for std_col, aliases in header_map.items():
+                        for col in df2.columns:
+                            if col in aliases:
+                                new_columns[col] = std_col
+                    df2 = df2.rename(columns=new_columns)
+                    
+                    if not df2.empty:
+                        for _, row in df2.iterrows():
+                            if row.isnull().all():
                                 continue
                             
-                            # 检查三级代码和比重的有效性
-                            if (l3_code_raw and l3_code_raw != 'nan' and l3_code_raw != '' and
-                                l3r and not pd.isna(l3r)):
+                            # 安全地获取各级代码，处理nan值
+                            try:
+                                l3_code_raw = str(row.get('3级代码', '')).strip()
+                                l3r = row.get('3级比重(%)', 0)
                                 
-                                try:
-                                    l3r_float = float(l3r)
-                                    if l3r_float > 0:
-                                        # 如果三级代码已经是完整格式（如'A-A-A'），直接使用
-                                        # 如果不是，则需要从其他列构建
-                                        if '-' in l3_code_raw and len(l3_code_raw.split('-')) == 3:
-                                            # 已经是完整的三级代码格式
-                                            full_l3_code = l3_code_raw
-                                        else:
-                                            # 尝试从各级代码列构建
-                                            l1 = str(row.get('1级代码', '')).strip()
-                                            l2 = str(row.get('2级代码', '')).strip()
-                                            l3 = l3_code_raw
-                                            
-                                            if (l1 and l1 != 'nan' and l1 != '' and
-                                                l2 and l2 != 'nan' and l2 != '' and
-                                                l3 and l3 != 'nan' and l3 != ''):
-                                                full_l3_code = f"{l1}-{l2}-{l3}"
-                                            else:
-                                                continue
-                                        
-                                        knowledge_distribution[full_l3_code] = l3r_float
-                                except (ValueError, TypeError):
-                                    # 跳过无法转换为数字的比重值
+                                # 跳过表头行
+                                if l3_code_raw in ['Level 3 Code', '3级代码', 'Level3Code']:
                                     continue
-                        except (ValueError, TypeError) as e:
-                            # 跳过无效数据行
-                            continue
+                                
+                                # 检查三级代码和比重的有效性
+                                if (l3_code_raw and l3_code_raw != 'nan' and l3_code_raw != '' and
+                                    l3r and not pd.isna(l3r)):
+                                    
+                                    try:
+                                        l3r_float = float(l3r)
+                                        if l3r_float > 0:
+                                            # 如果三级代码已经是完整格式（如'A-A-A'），直接使用
+                                            # 如果不是，则需要从其他列构建
+                                            if '-' in l3_code_raw and len(l3_code_raw.split('-')) == 3:
+                                                # 已经是完整的三级代码格式
+                                                full_l3_code = l3_code_raw
+                                            else:
+                                                # 尝试从各级代码列构建
+                                                l1 = str(row.get('1级代码', '')).strip()
+                                                l2 = str(row.get('2级代码', '')).strip()
+                                                l3 = l3_code_raw
+                                                
+                                                if (l1 and l1 != 'nan' and l1 != '' and
+                                                    l2 and l2 != 'nan' and l2 != '' and
+                                                    l3 and l3 != 'nan' and l3 != ''):
+                                                    full_l3_code = f"{l1}-{l2}-{l3}"
+                                                else:
+                                                    continue
+                                            
+                                            knowledge_distribution[full_l3_code] = l3r_float
+                                    except (ValueError, TypeError):
+                                        # 跳过无法转换为数字的比重值
+                                        continue
+                            except (ValueError, TypeError) as e:
+                                # 跳过无效数据行
+                                continue
             except Exception as e:
                 print(f"读取组卷规则文件失败: {e}")
     except Exception as e:
@@ -1812,11 +1852,12 @@ def upload_paper_rule():
         file.save(filepath)
         
         # 新增：获取多套组卷参数
+        # 处理多套组卷参数：限制生成套数在1-50之间
         num_sets = int(request.form.get('num_sets', 1))
         if num_sets < 1:
             num_sets = 1
-        if num_sets > 10:
-            num_sets = 10
+        if num_sets > 50:
+            num_sets = 50
             
         # 获取试题ID重复率限制参数
         repeat_rate_limit = float(request.form.get('repeat_rate_limit', 0.09))
@@ -1974,7 +2015,15 @@ def upload_paper_rule():
                     paper_ids.append(paper.id)
                     print(f"第 {i+1} 套试卷生成成功，ID: {paper.id}")
                 
-                flash(f'成功生成 {num_sets} 套试卷！', 'success')
+                # 如果生成了多套试卷，计算并显示重复率信息
+                if num_sets > 1:
+                    repeat_rates = generator.calculate_papers_repeat_rates(paper_ids)
+                    repeat_info = "各套试卷重复率统计：\n"
+                    for rate_info in repeat_rates:
+                        repeat_info += f"• {rate_info['paper1_name']} 与 {rate_info['paper2_name']}: {rate_info['repeat_rate']:.2%}\n"
+                    flash(f'成功生成 {num_sets} 套试卷！\n\n{repeat_info}', 'success')
+                else:
+                    flash(f'成功生成 {num_sets} 套试卷！', 'success')
                 return redirect(url_for('papers'))
                 
             except Exception as e:
@@ -2042,7 +2091,7 @@ def upload_paper_rule():
         </div>
         <div class="form-group" style="margin-bottom: 1rem;">
             <label for="num_sets">生成套数</label>
-            <input type="number" id="num_sets" name="num_sets" min="1" max="10" value="1" style="width:100px;">
+            <input type="number" id="num_sets" name="num_sets" min="1" max="50" value="1" style="width:100px;">
         </div>
         <div class="form-group" style="margin-bottom: 1rem;">
             <label for="repeat_rate_limit">试题ID重复率限制 (0-1之间，默认0.09)</label>
@@ -2256,8 +2305,39 @@ papers_template = """
                 <form id="batchForm" method="post" style="display:inline;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="paper_ids" id="batchPaperIds">
-                    <button type="button" class="btn btn-success" onclick="batchExportExcel()">📊 批量导出Excel</button>
-                    <button type="button" class="btn btn-primary" onclick="batchExportWord()">📄 批量导出Word</button>
+                    
+                    <!-- 导出格式选择器 -->
+                    <div style="display: inline-block; margin-right: 15px; padding: 10px; background: #f8f9fa; border-radius: 5px; border: 1px solid #dee2e6;">
+                        <label style="font-weight: bold; margin-right: 10px;">📤 批量导出选项:</label>
+                        
+                        <!-- Excel导出选项 -->
+                        <div style="display: inline-block; margin-right: 15px;">
+                            <label style="margin-right: 5px;">Excel:</label>
+                            <select id="excelFormat" name="excel_format" style="padding: 5px; border-radius: 3px; border: 1px solid #ccc;">
+                                <option value="multi">多页面 (每套试卷一个Sheet)</option>
+                                <option value="single">单页面 (所有数据顺序排列)</option>
+                            </select>
+                            <button type="button" class="btn btn-success btn-sm" onclick="batchExportExcel()" style="margin-left: 5px;">📊 导出Excel</button>
+                        </div>
+                        
+                        <!-- Word导出选项 -->
+                        <div style="display: inline-block; margin-right: 15px;">
+                            <label style="margin-right: 5px;">Word:</label>
+                            <select id="wordFormat" name="word_format" style="padding: 5px; border-radius: 3px; border: 1px solid #ccc;">
+                                <option value="merge">合并为一个Word文件</option>
+                                <option value="separate">多个独立Word文件</option>
+                            </select>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="batchExportWord()" style="margin-left: 5px;">📄 导出Word</button>
+                        </div>
+                        
+                        <!-- 重复率报告导出选项 -->
+                        <div style="display: inline-block; margin-right: 15px;">
+                            <label style="margin-right: 5px;">重复率报告:</label>
+                            <input type="number" id="repeatLimit" name="repeat_limit" min="0" max="1" step="0.01" value="0.08" style="padding: 5px; border-radius: 3px; border: 1px solid #ccc; width: 100px;">
+                            <button type="button" class="btn btn-warning btn-sm" onclick="batchExportRepeatReport()" style="margin-left: 5px;">📈 导出重复率报告</button>
+                        </div>
+                    </div>
+                    
                     <button type="button" class="btn btn-danger" onclick="batchDelete()">🗑️ 批量删除</button>
                 </form>
             </div>
@@ -2273,7 +2353,16 @@ papers_template = """
                 let form = document.getElementById('batchForm');
                 form.action = '/export_papers_excel';
                 document.getElementById('batchPaperIds').value = ids.join(',');
+                // 添加Excel格式参数
+                let excelFormat = document.getElementById('excelFormat').value;
+                let formatInput = document.createElement('input');
+                formatInput.type = 'hidden';
+                formatInput.name = 'format';
+                formatInput.value = excelFormat;
+                form.appendChild(formatInput);
                 form.submit();
+                // 清理临时添加的输入
+                setTimeout(() => form.removeChild(formatInput), 1000);
             }
             function batchExportWord() {
                 let ids = getCheckedPaperIds();
@@ -2281,7 +2370,16 @@ papers_template = """
                 let form = document.getElementById('batchForm');
                 form.action = '/export_papers_word';
                 document.getElementById('batchPaperIds').value = ids.join(',');
+                // 添加Word格式参数
+                let wordFormat = document.getElementById('wordFormat').value;
+                let formatInput = document.createElement('input');
+                formatInput.type = 'hidden';
+                formatInput.name = 'format';
+                formatInput.value = wordFormat;
+                form.appendChild(formatInput);
                 form.submit();
+                // 清理临时添加的输入
+                setTimeout(() => form.removeChild(formatInput), 1000);
             }
             function batchDelete() {
                 let ids = getCheckedPaperIds();
@@ -2291,6 +2389,21 @@ papers_template = """
                 form.action = '/delete_papers';
                 document.getElementById('batchPaperIds').value = ids.join(',');
                 form.submit();
+            }
+            function batchExportRepeatReport(){
+                let ids = getCheckedPaperIds();
+                if(ids.length===0){alert('请先选择试卷');return;}
+                let form = document.getElementById('batchForm');
+                form.action = '/export_papers_repeat_report';
+                document.getElementById('batchPaperIds').value = ids.join(',');
+                let repeatLimit = document.getElementById('repeatLimit').value;
+                let limitInput = document.createElement('input');
+                limitInput.type = 'hidden';
+                limitInput.name = 'repeat_limit';
+                limitInput.value = repeatLimit;
+                form.appendChild(limitInput);
+                form.submit();
+                setTimeout(() => form.removeChild(limitInput), 1000);
             }
             function toggleAllPapers(cb){
                 document.querySelectorAll('.paper-checkbox').forEach(x=>x.checked=cb.checked);
@@ -3259,13 +3372,15 @@ def import_paper():
 
 @app.route('/export_papers_excel', methods=['POST'])
 def export_papers_excel():
-    """批量导出多套试卷到一个Excel文件（多Sheet）"""
+    """批量导出多套试卷到Excel文件，支持单sheet和多sheet格式"""
     import pandas as pd
     from excel_exporter import apply_excel_template_style
     db_session = None
     try:
         db_session = get_db()
         paper_ids = request.form.get('paper_ids', '')
+        export_format = request.form.get('format', 'multi')  # multi: 多sheet, single: 单sheet
+        
         if not paper_ids:
             flash('未选择试卷', 'error')
             return redirect(url_for('papers'))
@@ -3274,53 +3389,95 @@ def export_papers_excel():
             flash('未选择试卷', 'error')
             return redirect(url_for('papers'))
         
-        # 创建一个临时文件来存储Excel
+        # 创建临时目录
         temp_dir = os.path.join(app.config['UPLOAD_FOLDER'], 'temp_export')
         os.makedirs(temp_dir, exist_ok=True)
-        temp_file = os.path.join(temp_dir, 'temp_papers.xlsx')
         
-        # 创建工作簿
-        wb = None
-        
-        for idx, pid in enumerate(paper_ids):
-            paper = db_session.query(Paper).filter(Paper.id == pid).first()
-            if not paper:
-                continue
-            paper_questions = db_session.query(PaperQuestion).filter(PaperQuestion.paper_id == pid).order_by(PaperQuestion.question_order).all()
-            data = []
-            for pq in paper_questions:
-                q = pq.question
-                data.append({
-                    '题库名称': q.question_bank.name if q.question_bank else '',
-                    '试题ID': q.id,
-                    '序号': str(pq.question_order) if pq.question_order else '',
+        if export_format == 'single':
+            # 单sheet模式：所有试卷数据合并到一个sheet，按顺序排列
+            all_data = []
+            
+            for pid in paper_ids:
+                paper = db_session.query(Paper).filter(Paper.id == pid).first()
+                if not paper:
+                    continue
+                    
+                paper_questions = db_session.query(PaperQuestion).filter(
+                    PaperQuestion.paper_id == pid
+                ).order_by(PaperQuestion.question_order).all()
+                
+                # 添加试卷标题行
+                all_data.append({
+                    '题库名称': f"=== {paper.name} ===",
+                    '试题ID': '',
+                    '序号': '',
                     '认定点代码': '',
-                    '题型代码': q.question_type_code,
+                    '题型代码': '',
                     '题号': '',
-                    '试题（题干）': q.question_stem,
-                    '试题（选项A）': q.option_a,
-                    '试题（选项B）': q.option_b,
-                    '试题（选项C）': q.option_c,
-                    '试题（选项D）': q.option_d,
-                    '试题（选项E）': q.option_e,
-                    '【图】及位置': q.image_location,
-                    '正确答案': q.correct_answer,
-                    '难度代码': q.difficulty_code,
-                    '一致性代码': q.consistency_code,
-                    '解析': q.analysis,
-                    '分值': pq.score
+                    '试题（题干）': f"总分：{paper.total_score}分，时长：{paper.duration}分钟",
+                    '试题（选项A）': '',
+                    '试题（选项B）': '',
+                    '试题（选项C）': '',
+                    '试题（选项D）': '',
+                    '试题（选项E）': '',
+                    '【图】及位置': '',
+                    '正确答案': '',
+                    '难度代码': '',
+                    '一致性代码': '',
+                    '解析': '',
+                    '分值': ''
                 })
-            if data:
-                df = pd.DataFrame(data)
-                sheet_name = paper.name if paper.name else f"试卷{idx+1}"
-                # Excel sheet名不能超过31字符
-                sheet_name = sheet_name[:31]
-                # 使用统一的样式模板，复用同一个工作簿
-                wb = apply_excel_template_style(df, None, sheet_name=sheet_name, workbook=wb)
-        
-        if wb:
-            # 保存到临时文件
-            wb.save(temp_file)
+                
+                # 添加题目数据（每套试卷序号从1开始）
+                for idx, pq in enumerate(paper_questions, start=1):
+                    q = pq.question
+                    all_data.append({
+                        '题库名称': q.question_bank.name if q.question_bank else '',
+                        '试题ID': q.id,
+                        '序号': str(idx),
+                        '认定点代码': '',
+                        '题型代码': q.question_type_code,
+                        '题号': '',
+                        '试题（题干）': q.question_stem,
+                        '试题（选项A）': q.option_a,
+                        '试题（选项B）': q.option_b,
+                        '试题（选项C）': q.option_c,
+                        '试题（选项D）': q.option_d,
+                        '试题（选项E）': q.option_e,
+                        '【图】及位置': q.image_location,
+                        '正确答案': q.correct_answer,
+                        '难度代码': q.difficulty_code,
+                        '一致性代码': q.consistency_code,
+                        '解析': q.analysis,
+                        '分值': pq.score
+                    })
+                
+                # 添加空行分隔
+                all_data.append({
+                    '题库名称': '',
+                    '试题ID': '',
+                    '序号': '',
+                    '认定点代码': '',
+                    '题型代码': '',
+                    '题号': '',
+                    '试题（题干）': '',
+                    '试题（选项A）': '',
+                    '试题（选项B）': '',
+                    '试题（选项C）': '',
+                    '试题（选项D）': '',
+                    '试题（选项E）': '',
+                    '【图】及位置': '',
+                    '正确答案': '',
+                    '难度代码': '',
+                    '一致性代码': '',
+                    '解析': '',
+                    '分值': ''
+                })
+            
+            # 应用Excel模板样式并导出
+            df = pd.DataFrame(all_data)
+            temp_file = os.path.join(temp_dir, 'batch_papers_single.xlsx')
+            apply_excel_template_style(df, temp_file, sheet_name="批量导出试卷")
             
             # 读取文件内容到内存
             with open(temp_file, 'rb') as f:
@@ -3334,15 +3491,216 @@ def export_papers_excel():
             return send_file(
                 output,
                 as_attachment=True,
-                download_name='批量导出试卷.xlsx',
+                download_name='批量导出试卷_单页面.xlsx',
                 mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
             )
+        
         else:
-            flash('没有可导出的试卷数据', 'error')
-            return redirect(url_for('papers'))
+            # 多sheet模式：每套试卷一个工作表（原有逻辑）
+            temp_file = os.path.join(temp_dir, 'temp_papers.xlsx')
+            wb = None
+            
+            for idx, pid in enumerate(paper_ids):
+                paper = db_session.query(Paper).filter(Paper.id == pid).first()
+                if not paper:
+                    continue
+                paper_questions = db_session.query(PaperQuestion).filter(PaperQuestion.paper_id == pid).order_by(PaperQuestion.question_order).all()
+                data = []
+                for idx, pq in enumerate(paper_questions, start=1):
+                    q = pq.question
+                    seq = pq.question_order if pq.question_order else idx
+                    data.append({
+                        '题库名称': q.question_bank.name if q.question_bank else '',
+                        '试题ID': q.id,
+                        '序号': str(seq),
+                        '认定点代码': '',
+                        '题型代码': q.question_type_code,
+                        '题号': '',
+                        '试题（题干）': q.question_stem,
+                        '试题（选项A）': q.option_a,
+                        '试题（选项B）': q.option_b,
+                        '试题（选项C）': q.option_c,
+                        '试题（选项D）': q.option_d,
+                        '试题（选项E）': q.option_e,
+                        '【图】及位置': q.image_location,
+                        '正确答案': q.correct_answer,
+                        '难度代码': q.difficulty_code,
+                        '一致性代码': q.consistency_code,
+                        '解析': q.analysis,
+                        '分值': pq.score
+                    })
+                if data:
+                    df = pd.DataFrame(data)
+                    sheet_name = paper.name if paper.name else f"试卷{idx+1}"
+                    
+                    # 确保sheet名称唯一，避免重复
+                    base_name = sheet_name[:25]  # 预留空间给后缀
+                    unique_name = base_name
+                    counter = 1
+                    
+                    # 检查工作簿中是否已存在同名sheet
+                    if wb:
+                        existing_sheets = wb.sheetnames
+                        while unique_name in existing_sheets:
+                            unique_name = f"{base_name}_{counter}"
+                            counter += 1
+                            if len(unique_name) > 31:
+                                base_name = base_name[:31-len(f"_{counter}")-1]
+                                unique_name = f"{base_name}_{counter}"
+                    
+                    # Excel sheet名不能超过31字符
+                    unique_name = unique_name[:31]
+                    
+                    # 使用统一的样式模板，复用同一个工作簿
+                    wb = apply_excel_template_style(df, None, sheet_name=unique_name, workbook=wb)
+            
+            if wb:
+                # 保存到临时文件
+                wb.save(temp_file)
+                
+                # 读取文件内容到内存
+                with open(temp_file, 'rb') as f:
+                    output = BytesIO(f.read())
+                
+                # 删除临时文件
+                os.remove(temp_file)
+                
+                # 返回文件
+                output.seek(0)
+                return send_file(
+                    output,
+                    as_attachment=True,
+                    download_name='批量导出试卷_多页面.xlsx',
+                    mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                )
+            else:
+                flash('没有可导出的试卷数据', 'error')
+                return redirect(url_for('papers'))
             
     except Exception as e:
         flash(f'批量导出Excel失败: {e}', 'error')
+        return redirect(url_for('papers'))
+    finally:
+        close_db(db_session)
+
+@app.route('/export_papers_repeat_report', methods=['POST'])
+def export_papers_repeat_report():
+    """导出多套试卷的重复率验证报告为Excel文件（汇总、详细、矩阵）
+    - 输入：`paper_ids`（逗号分隔的试卷ID列表），`repeat_limit`（重复率限制，默认0.08）
+    - 输出：Excel文件，包含三张工作表：
+      1) 汇总：总套数、重复率限制、是否全部满足、最大重复率、不满足对数、生成时间
+      2) 详细：逐对试卷的重复率统计（试卷A、试卷B、重复题数、A题数、B题数、重复率、是否符合）
+      3) 矩阵：试卷名称为行列，单元格显示两两重复率百分比
+    """
+    db_session = None
+    try:
+        db_session = get_db()
+        paper_ids_str = request.form.get('paper_ids', '').strip()
+        repeat_limit_str = request.form.get('repeat_limit', '0.08').strip()
+        try:
+            repeat_limit = float(repeat_limit_str)
+        except Exception:
+            repeat_limit = 0.08
+        if not paper_ids_str:
+            flash('未选择试卷', 'error')
+            return redirect(url_for('papers'))
+        paper_ids = [pid.strip() for pid in paper_ids_str.split(',') if pid.strip()]
+        if not paper_ids:
+            flash('未选择试卷', 'error')
+            return redirect(url_for('papers'))
+
+        # 计算重复率
+        generator = PaperGenerator(db_session)
+        repeat_rates = generator.calculate_papers_repeat_rates(paper_ids)
+
+        # 试卷名称列表（保持选择顺序）
+        papers = []
+        for pid in paper_ids:
+            paper = db_session.query(Paper).filter(Paper.id == pid).first()
+            if paper:
+                papers.append({'id': pid, 'name': paper.name})
+
+        # 汇总统计
+        total_sets = len(papers)
+        max_rate = max((r['repeat_rate'] for r in repeat_rates), default=0)
+        not_ok_pairs = [r for r in repeat_rates if r['repeat_rate'] > repeat_limit]
+        all_ok = len(not_ok_pairs) == 0
+
+        # 生成Excel
+        wb = Workbook()
+        # 汇总表
+        ws_summary = wb.active
+        ws_summary.title = '汇总'
+        ws_summary.append(['总套数', '重复率限制', '是否全部满足', '最大重复率', '不满足对数', '生成时间'])
+        ws_summary.append([
+            total_sets,
+            f"{repeat_limit:.2%}",
+            '是' if all_ok else '否',
+            f"{max_rate:.2%}",
+            len(not_ok_pairs),
+            datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        ])
+        ws_summary.append([])
+        ws_summary.append(['试卷列表'])
+        for p in papers:
+            ws_summary.append([p['name']])
+
+        # 详细表
+        ws_detail = wb.create_sheet('详细对比')
+        ws_detail.append(['试卷A', '试卷B', '重复题数', 'A题数', 'B题数', '重复率', '是否符合'])
+        for r in repeat_rates:
+            ws_detail.append([
+                r['paper1_name'],
+                r['paper2_name'],
+                r.get('common_count', 0),
+                r.get('paper1_count', 0),
+                r.get('paper2_count', 0),
+                f"{r['repeat_rate']:.2%}",
+                '是' if r['repeat_rate'] <= repeat_limit else '否'
+            ])
+
+        # 矩阵表
+        ws_matrix = wb.create_sheet('重复率矩阵')
+        names = [p['name'] for p in papers]
+        # 表头
+        ws_matrix.append([''] + names)
+        # 构建速查字典
+        rate_map = {}
+        for r in repeat_rates:
+            k1 = (r['paper1_name'], r['paper2_name'])
+            k2 = (r['paper2_name'], r['paper1_name'])
+            rate_map[k1] = r['repeat_rate']
+            rate_map[k2] = r['repeat_rate']
+        # 填充矩阵
+        for i, name_i in enumerate(names):
+            row = [name_i]
+            for j, name_j in enumerate(names):
+                if i == j:
+                    row.append('-')
+                else:
+                    rate = rate_map.get((name_i, name_j), 0.0)
+                    row.append(f"{rate:.2%}")
+            ws_matrix.append(row)
+
+        # 列宽简调整
+        for ws in [ws_summary, ws_detail, ws_matrix]:
+            for col in ['A','B','C','D','E','F','G','H','I','J']:
+                if col in ws.column_dimensions:
+                    ws.column_dimensions[col].width = 18
+
+        # 输出文件
+        output = BytesIO()
+        wb.save(output)
+        output.seek(0)
+        filename = f"试卷重复率验证报告_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+        return send_file(
+            output,
+            as_attachment=True,
+            download_name=filename,
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+    except Exception as e:
+        flash(f'导出重复率报告失败: {e}', 'error')
         return redirect(url_for('papers'))
     finally:
         close_db(db_session)
@@ -3537,12 +3895,15 @@ def view_question(bank_id, question_id):
 
 @app.route('/export_papers_word', methods=['POST'])
 def export_papers_word():
-    """批量导出多套试卷到一个Word文件（合并）"""
+    """批量导出多套试卷到Word文件，支持合并和独立文件格式"""
     from docx import Document
+    import zipfile
     db_session = None
     try:
         db_session = get_db()
         paper_ids = request.form.get('paper_ids', '')
+        export_format = request.form.get('format', 'merge')  # merge: 合并, separate: 独立文件
+        
         if not paper_ids:
             flash('未选择试卷', 'error')
             return redirect(url_for('papers'))
@@ -3550,28 +3911,81 @@ def export_papers_word():
         if not paper_ids:
             flash('未选择试卷', 'error')
             return redirect(url_for('papers'))
-        doc = Document()
-        for idx, pid in enumerate(paper_ids):
-            generator = PaperGenerator(db_session)
-            try:
-                sub_doc = generator.export_paper_to_docx(pid)
-                sub_doc.seek(0)
-                sub = Document(sub_doc)
-                if idx > 0:
-                    doc.add_page_break()
-                for element in sub.element.body:
-                    doc.element.body.append(element)
-            except Exception as e:
-                flash(f'导出试卷 {pid} 失败: {e}', 'error')
-        output = BytesIO()
-        doc.save(output)
-        output.seek(0)
-        return send_file(
-            output,
-            as_attachment=True,
-            download_name='批量导出试卷.docx',
-            mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-        )
+        
+        # 创建临时目录
+        temp_dir = os.path.join(app.config['UPLOAD_FOLDER'], 'temp_export')
+        os.makedirs(temp_dir, exist_ok=True)
+        
+        if export_format == 'separate':
+            # 独立文件模式：每套试卷一个独立的Word文件，打包成ZIP下载
+            zip_filename = os.path.join(temp_dir, 'batch_papers_word.zip')
+            
+            with zipfile.ZipFile(zip_filename, 'w', zipfile.ZIP_DEFLATED) as zipf:
+                for pid in paper_ids:
+                    paper = db_session.query(Paper).filter(Paper.id == pid).first()
+                    if not paper:
+                        continue
+                    
+                    generator = PaperGenerator(db_session)
+                    try:
+                        # 生成单个Word文件
+                        doc_buffer = generator.export_paper_to_docx(pid)
+                        doc_buffer.seek(0)
+                        
+                        # 创建安全的文件名
+                        safe_name = "".join(c for c in paper.name if c.isalnum() or c in (' ', '-', '_')).rstrip()
+                        if not safe_name:
+                            safe_name = f"试卷_{pid}"
+                        word_filename = f"{safe_name}.docx"
+                        
+                        # 将Word文件添加到ZIP中
+                        zipf.writestr(word_filename, doc_buffer.getvalue())
+                        
+                    except Exception as e:
+                        flash(f'导出试卷 {paper.name if paper else pid} 失败: {e}', 'error')
+            
+            # 读取ZIP文件内容到内存
+            with open(zip_filename, 'rb') as f:
+                zip_output = BytesIO(f.read())
+            
+            # 删除临时ZIP文件
+            os.remove(zip_filename)
+            
+            # 返回ZIP文件
+            zip_output.seek(0)
+            return send_file(
+                zip_output,
+                as_attachment=True,
+                download_name='批量导出试卷_独立文件.zip',
+                mimetype='application/zip'
+            )
+        
+        else:
+            # 合并模式：所有试卷合并到一个Word文件（原有逻辑）
+            doc = Document()
+            for idx, pid in enumerate(paper_ids):
+                generator = PaperGenerator(db_session)
+                try:
+                    sub_doc = generator.export_paper_to_docx(pid)
+                    sub_doc.seek(0)
+                    sub = Document(sub_doc)
+                    if idx > 0:
+                        doc.add_page_break()
+                    for element in sub.element.body:
+                        doc.element.body.append(element)
+                except Exception as e:
+                    flash(f'导出试卷 {pid} 失败: {e}', 'error')
+            
+            output = BytesIO()
+            doc.save(output)
+            output.seek(0)
+            return send_file(
+                output,
+                as_attachment=True,
+                download_name='批量导出试卷_合并文件.docx',
+                mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            )
+            
     except Exception as e:
         flash(f'批量导出Word失败: {e}', 'error')
         return redirect(url_for('papers'))
@@ -3909,7 +4323,7 @@ duplicate_template = """
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>查重管理 - 题库管理系统</title>
+    <title>查重管理 - 题库管理系统 - 测试版本</title>
     <style>
         body { 
             font-family: 'Microsoft YaHei', sans-serif; 
@@ -4096,14 +4510,26 @@ duplicate_template = """
 
         <!-- AB表对比 -->
         <div class="upload-section" id="compare-tables-section" style="display: none;">
-            <h3>🔄 AB表对比查重</h3>
+            <h3>🔄 AB表对比查重 - 已更新版本</h3>
+            <div class="alert alert-info" style="background-color: #e3f2fd; border: 1px solid #2196f3; border-radius: 4px; padding: 15px; margin-bottom: 20px;">
+                <h4 style="color: #1976d2; margin: 0 0 10px 0;">📋 AB表对比说明</h4>
+                <p style="margin: 5px 0; color: #424242;"><strong>A表（总表）</strong>：包含所有题目的完整题库文件</p>
+                <p style="margin: 5px 0; color: #424242;"><strong>B表（子表）</strong>：需要检查是否在A表中存在的题目文件</p>
+                <p style="margin: 5px 0; color: #666;"><em>系统将检查B表中的每道题目是否在A表中存在相似或重复的题目</em></p>
+            </div>
             <form id="compare-upload-form" enctype="multipart/form-data">
                 <div class="form-group">
-                    <label class="form-label" for="file-a">选择A表Excel文件:</label>
+                    <label class="form-label" for="file-a">
+                        <span style="color: #1976d2; font-weight: bold;">📊 选择A表（总表）Excel文件:</span>
+                        <small style="display: block; color: #666; font-weight: normal; margin-top: 5px;">完整的题库文件，作为对比基准</small>
+                    </label>
                     <input type="file" id="file-a" name="file_a" class="form-control" accept=".xlsx" required>
                 </div>
                 <div class="form-group">
-                    <label class="form-label" for="file-b">选择B表Excel文件:</label>
+                    <label class="form-label" for="file-b">
+                        <span style="color: #f57c00; font-weight: bold;">📋 选择B表（子表）Excel文件:</span>
+                        <small style="display: block; color: #666; font-weight: normal; margin-top: 5px;">需要检查的题目文件，将与A表进行对比</small>
+                    </label>
                     <input type="file" id="file-b" name="file_b" class="form-control" accept=".xlsx" required>
                 </div>
                 <button type="submit" class="btn">上传文件</button>

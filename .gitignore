@@ -24,14 +24,19 @@ local_dev.db
 # 日志文件
 *.log
 
-# 上传的文件
-uploads/
-templates/题库模板.xlsx
+# 上传的测试文件（保留模板文件）
+90-find_duplicate_data/uploads/find_duplicate_data.xlsx
+error_reports/
 
 # 构建文件
 build/
 dist/
 *.egg-info/
+*.spec
+
+# PyInstaller相关
+*.manifest
+*.exe.config
 
 # IDE相关文件
 .idea/
@@ -163,3 +168,26 @@ debug_*.py
 minimal_*.py
 quick_*.py
 simple_*.py
+
+# Build and release outputs
+release/
+dist/
+build/
+
+# Runtime and data
+uploads/
+data/
+error_reports/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Executables and logs
+*.exe
+*.log
+
+# Virtual environments
+venv/

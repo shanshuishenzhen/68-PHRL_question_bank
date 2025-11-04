@@ -47,9 +47,18 @@ def apply_excel_template_style(df, output_path, sheet_name="题库", workbook=No
     headers = df.columns.tolist()
     ws.append(headers)
     
-    # 添加数据，从第2行开始
+    # 添加数据，从第2行开始（清洗值，避免被Excel识别为公式）
+    def _sanitize_excel_value(v):
+        """清洗单元格值，防止被Excel误识别为公式"""
+        if v is None:
+            return ""
+        if isinstance(v, str):
+            # 如果以'='开头，前置单引号，使其作为文本
+            return "'" + v if v.startswith("=") else v
+        return v
+
     for index, row in df.iterrows():
-        ws.append([row[col] for col in df.columns])
+        ws.append([_sanitize_excel_value(row[col]) for col in df.columns])
     
     # 设置表头样式（仅应用于第1行）
     for cell in ws[1]:
@@ -236,7 +245,7 @@ def export_paper_rules_to_excel(rules, output_path):
 def main():
     """主函数 - 用于测试"""
     # 数据库连接
-    engine = create_engine('sqlite:///question_bank.db')
+    engine = create_engine('sqlite:///local_dev.db')
     Session = sessionmaker(bind=engine)
     session = Session()
     

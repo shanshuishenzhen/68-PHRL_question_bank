@@ -396,9 +396,9 @@ class DuplicateChecker:
             total_valid_options = len(valid_options_sim)
             
             # 如果大部分选项都高度相似（>=90%），启用智能模式
-            if (high_sim_count >= max(2, total_valid_options * 0.6)) and avg_options_sim >= 85:
-                # 降低题干阈值
-                smart_threshold = max(65, threshold * 0.8)
+            if (high_sim_count >= max(1, total_valid_options * 0.6)) and avg_options_sim >= 85:
+                # 降低题干阈值到70%或原阈值的80%，取较大值
+                smart_threshold = max(70, threshold * 0.8)
                 return stem_sim >= smart_threshold
             else:
                 # 使用标准阈值，但只要求有效选项达标
