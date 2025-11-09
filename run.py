@@ -178,9 +178,12 @@ def install_dependencies():
         return False
 
 def create_directories():
-    """创建必要的目录"""
+    """创建必要的目录
+    - 保证应用运行所需的基础目录存在
+    - 新增创建 `uploads/paper_rules` 子目录用于持久化组卷规则
+    """
     safe_print("📁 创建必要目录...")
-    directories = ['uploads', 'error_reports', 'templates']
+    directories = ['uploads', 'uploads/paper_rules', 'error_reports', 'templates']
     
     for directory in directories:
         dir_path = Path(directory)
@@ -197,17 +200,28 @@ def initialize_database():
     safe_print("🗄️  初始化数据库...")
     
     try:
-        # 导入数据库创建模块
-        from create_tables import create_tables
-        create_tables()
+        # 使用SQLAlchemy直接创建数据库表
+        from sqlalchemy import create_engine
+        from models import Base
+        import os
+        
+        # 获取数据库URL
+        DATABASE_URL = os.environ.get('DATABASE_URL', 'sqlite:///local_dev.db')
+        
+        # 创建引擎和表
+        engine = create_engine(DATABASE_URL)
+        Base.metadata.create_all(engine)
+        
         safe_print("✅ 数据库初始化完成")
         return True
-    except ImportError:
-        safe_print("⚠️  create_tables模块不存在，跳过数据库初始化")
+    except ImportError as e:
+        safe_print(f"⚠️  数据库模块导入失败: {e}")
+        safe_print("   数据库将在首次访问时自动创建")
         return True
     except Exception as e:
-        safe_print(f"❌ 数据库初始化失败: {e}")
-        return False
+        safe_print(f"⚠️  数据库初始化失败: {e}")
+        safe_print("   数据库将在首次访问时自动创建")
+        return True
 
 def check_port(port=5000):
     """检查端口是否被占用"""
@@ -275,22 +289,29 @@ def open_browser():
         safe_print(f"⚠️  自动打开浏览器失败: {e}")
         safe_print(f"   请手动访问: {url}")
 
+# 预导入 Flask 应用，确保 PyInstaller 静态分析能包含 app 模块
+try:
+    # 如果在开发环境或打包环境下，尽量提前导入 app
+    from app import app as packaged_app
+except Exception:
+    packaged_app = None
+
 def start_application():
-    """启动应用程序"""
+    """启动应用程序
+    在打包环境下优先使用预导入的 packaged_app，避免动态导入导致的模块缺失。
+    """
     safe_print("🚀 启动题库管理系统...")
     print()
     
     # 处理打包环境的路径问题
     if getattr(sys, 'frozen', False):
-        # 打包环境：设置工作目录为_internal目录
+        # 打包环境：设置工作目录为 EXE 目录，避免无法导入内置模块
         bundle_dir = os.path.dirname(sys.executable)
-        internal_dir = os.path.join(bundle_dir, '_internal')
-        if os.path.exists(internal_dir):
-            try:
-                os.chdir(internal_dir)
-                safe_print(f"📁 切换到内部目录: {internal_dir}")
-            except Exception as e:
-                safe_print(f"⚠️  目录切换失败: {e}")
+        try:
+            os.chdir(bundle_dir)
+            safe_print(f"📁 切换到EXE目录: {bundle_dir}")
+        except Exception as e:
+            safe_print(f"⚠️  目录切换失败: {e}")
     else:
         # 确保在正确的工作目录
         script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -320,15 +341,27 @@ def start_application():
             if not os.path.exists(app_file):
                 safe_print(f"❌ 找不到app.py文件: {app_file}")
                 safe_print("   请确保在正确的目录中运行此脚本")
-                safe_print("   按任意键退出...")
-                input()
+                # 非交互退出以适配无控制台环境
                 return False
             safe_print(f"📄 找到app.py文件: {app_file}")
         
         # 导入Flask应用
         safe_print("🔄 正在导入Flask应用...")
-        from app import app
-        safe_print("✅ Flask应用导入成功")
+        try:
+            if getattr(sys, 'frozen', False) and packaged_app is not None:
+                app = packaged_app
+            else:
+                from app import app
+            safe_print("✅ Flask应用导入成功")
+        except ImportError as e:
+            safe_print(f"❌ 导入应用失败: {str(e)}")
+            safe_print("   可能的原因:")
+            safe_print("   1. app.py文件存在语法错误")
+            safe_print("   2. 缺少必要的依赖包")
+            safe_print("   3. Python路径配置问题")
+            safe_print(f"   当前工作目录: {os.getcwd()}")
+            safe_print(f"   Python路径: {sys.path[:3]}...")
+            return False
         
         # 启动浏览器线程
         browser_thread = threading.Thread(target=open_browser, daemon=True)
@@ -338,7 +371,7 @@ def start_application():
         safe_print("🚀 Flask应用启动中...")
         app.run(debug=False, host='0.0.0.0', port=5000, threaded=True)
         
-    except ImportError as e:
+    except Exception as e:
         safe_print(f"❌ 导入应用失败: {str(e)}")
         safe_print("   可能的原因:")
         safe_print("   1. app.py文件存在语法错误")
@@ -346,8 +379,7 @@ def start_application():
         safe_print("   3. Python路径配置问题")
         safe_print(f"   当前工作目录: {os.getcwd()}")
         safe_print(f"   Python路径: {sys.path[:3]}...")
-        safe_print("   按任意键退出...")
-        input()
+        # 非交互退出以适配无控制台环境
         return False
     except KeyboardInterrupt:
         safe_print("\n👋 服务已停止")
@@ -358,14 +390,12 @@ def start_application():
             safe_print("   请关闭其他占用5000端口的程序后重试")
         else:
             safe_print(f"❌ 网络错误: {e}")
-        safe_print("   按任意键退出...")
-        input()
+        # 非交互退出以适配无控制台环境
         return False
     except Exception as e:
         safe_print(f"❌ 启动失败: {e}")
         safe_print(f"   错误类型: {type(e).__name__}")
-        safe_print("   按任意键退出...")
-        input()
+        # 非交互退出以适配无控制台环境
         return False
 
 def main():

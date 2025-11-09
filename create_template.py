@@ -169,7 +169,7 @@ def create_question_bank_template():
     ws_info.column_dimensions['C'].width = 30
     
     # 保存文件
-    template_path = os.path.join(os.getcwd(), 'templates', '题库模板.xlsx')
+    template_path = os.path.join(os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else r"d:\\68-PHRL_question_bank", 'templates', '题库模板.xlsx')
     os.makedirs(os.path.dirname(template_path), exist_ok=True)
     wb.save(template_path)
     

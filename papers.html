@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>璇曞嵎绠＄悊 - 棰樺簱绠＄悊绯荤粺</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 2.5em;
+            font-weight: 300;
+        }
+        .nav-tabs {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .nav-tabs .nav-item {
+            margin-bottom: -1px;
+        }
+        .nav-tabs .nav-link {
+            border: 1px solid transparent;
+            border-top-left-radius: 0.25rem;
+            border-top-right-radius: 0.25rem;
+            padding: 0.5rem 1rem;
+            margin-right: 5px;
+            color: #495057;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .nav-tabs .nav-link:hover {
+            border-color: #e9ecef #e9ecef #dee2e6;
+        }
+        .nav-tabs .nav-link.active {
+            color: #007bff;
+            background-color: #fff;
+            border-color: #dee2e6 #dee2e6 #fff;
+        }
+        .content {
+            padding: 30px;
+        }
+        .actions {
+            margin-bottom: 30px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-success {
+            background: linear-gradient(135deg, #56ab2f 0%, #a8e6cf 100%);
+            color: white;
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%);
+            color: white;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .papers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+        }
+        .paper-card {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+        .paper-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        .paper-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .paper-info {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 15px;
+        }
+        .paper-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            font-size: 0.9em;
+        }
+        .paper-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 14px;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6c757d;
+        }
+        .empty-state h3 {
+            margin-bottom: 10px;
+            color: #495057;
+        }
+        .flash-messages {
+            margin-bottom: 20px;
+        }
+        .flash-message {
+            padding: 12px 20px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .flash-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .flash-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>馃搵 璇曞嵎绠＄悊</h1>
+            <p>绠＄悊鍜岀敓鎴愯瘯鍗?/p>
+        </div>
+        
+        <div class="nav-tabs">
+            <a href="/" class="nav-link">馃彔 棣栭〉</a>
+            <a href="/papers" class="nav-link active">馃搵 璇曞嵎绠＄悊</a>
+            <a href="/upload-paper-rule" class="nav-link">馃摛 涓婁紶缁勫嵎瑙勫垯</a>
+            <a href="/banks" class="nav-link">馃摎 棰樺簱绠＄悊</a>
+        </div>
+        
+        <div class="content">
+            <div class="flash-messages">
+                
+                    
+                
+            </div>
+            
+            <div class="actions">
+                <form id="batchForm" method="post" style="display:inline;">
+                    <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                    <input type="hidden" name="paper_ids" id="batchPaperIds">
+                    
+                    <!-- 瀵煎嚭鏍煎紡閫夋嫨鍣?-->
+                    <div style="display: inline-block; margin-right: 15px; padding: 10px; background: #f8f9fa; border-radius: 5px; border: 1px solid #dee2e6;">
+                        <label style="font-weight: bold; margin-right: 10px;">馃摛 鎵归噺瀵煎嚭閫夐」:</label>
+                        
+                        <!-- Excel瀵煎嚭閫夐」 -->
+                        <div style="display: inline-block; margin-right: 15px;">
+                            <label style="margin-right: 5px;">Excel:</label>
+                            <select id="excelFormat" name="excel_format" style="padding: 5px; border-radius: 3px; border: 1px solid #ccc;">
+                                <option value="multi">澶氶〉闈?(姣忓璇曞嵎涓€涓猄heet)</option>
+                                <option value="single">鍗曢〉闈?(鎵€鏈夋暟鎹『搴忔帓鍒?</option>
+                            </select>
+                            <button type="button" class="btn btn-success btn-sm" onclick="batchExportExcel()" style="margin-left: 5px;">馃搳 瀵煎嚭Excel</button>
+                        </div>
+                        
+                        <!-- Word瀵煎嚭閫夐」 -->
+                        <div style="display: inline-block; margin-right: 15px;">
+                            <label style="margin-right: 5px;">Word:</label>
+                            <select id="wordFormat" name="word_format" style="padding: 5px; border-radius: 3px; border: 1px solid #ccc;">
+                                <option value="merge">鍚堝苟涓轰竴涓猈ord鏂囦欢</option>
+                                <option value="separate">澶氫釜鐙珛Word鏂囦欢</option>
+                            </select>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="batchExportWord()" style="margin-left: 5px;">馃搫 瀵煎嚭Word</button>
+                        </div>
+                        
+                        <!-- 閲嶅鐜囨姤鍛婂鍑洪€夐」 -->
+                        <div style="display: inline-block; margin-right: 15px;">
+                            <label style="margin-right: 5px;">閲嶅鐜囨姤鍛?</label>
+                            <input type="number" id="repeatLimit" name="repeat_limit" min="0" max="1" step="0.01" value="0.08" style="padding: 5px; border-radius: 3px; border: 1px solid #ccc; width: 100px;">
+                            <button type="button" class="btn btn-warning btn-sm" onclick="batchExportRepeatReport()" style="margin-left: 5px;">馃搱 瀵煎嚭閲嶅鐜囨姤鍛?/button>
+                        </div>
+                    </div>
+                    
+                    <button type="button" class="btn btn-danger" onclick="batchDelete()">馃棏锔?鎵归噺鍒犻櫎</button>
+                </form>
+            </div>
+            <script>
+            function getCheckedPaperIds() {
+                let ids = [];
+                document.querySelectorAll('.paper-checkbox:checked').forEach(cb => ids.push(cb.value));
+                return ids;
+            }
+            function batchExportExcel() {
+                let ids = getCheckedPaperIds();
+                if(ids.length===0){alert('璇峰厛閫夋嫨璇曞嵎');return;}
+                let form = document.getElementById('batchForm');
+                form.action = '/export_papers_excel';
+                document.getElementById('batchPaperIds').value = ids.join(',');
+                // 娣诲姞Excel鏍煎紡鍙傛暟
+                let excelFormat = document.getElementById('excelFormat').value;
+                let formatInput = document.createElement('input');
+                formatInput.type = 'hidden';
+                formatInput.name = 'format';
+                formatInput.value = excelFormat;
+                form.appendChild(formatInput);
+                form.submit();
+                // 娓呯悊涓存椂娣诲姞鐨勮緭鍏?                setTimeout(() => form.removeChild(formatInput), 1000);
+            }
+            function batchExportWord() {
+                let ids = getCheckedPaperIds();
+                if(ids.length===0){alert('璇峰厛閫夋嫨璇曞嵎');return;}
+                let form = document.getElementById('batchForm');
+                form.action = '/export_papers_word';
+                document.getElementById('batchPaperIds').value = ids.join(',');
+                // 娣诲姞Word鏍煎紡鍙傛暟
+                let wordFormat = document.getElementById('wordFormat').value;
+                let formatInput = document.createElement('input');
+                formatInput.type = 'hidden';
+                formatInput.name = 'format';
+                formatInput.value = wordFormat;
+                form.appendChild(formatInput);
+                form.submit();
+                // 娓呯悊涓存椂娣诲姞鐨勮緭鍏?                setTimeout(() => form.removeChild(formatInput), 1000);
+            }
+            function batchDelete() {
+                let ids = getCheckedPaperIds();
+                if(ids.length===0){alert('璇峰厛閫夋嫨璇曞嵎');return;}
+                if(!confirm('纭畾瑕佹壒閲忓垹闄ら€変腑鐨勮瘯鍗峰悧锛?))return;
+                let form = document.getElementById('batchForm');
+                form.action = '/delete_papers';
+                document.getElementById('batchPaperIds').value = ids.join(',');
+                form.submit();
+            }
+            function batchExportRepeatReport(){
+                let ids = getCheckedPaperIds();
+                if(ids.length===0){alert('璇峰厛閫夋嫨璇曞嵎');return;}
+                let form = document.getElementById('batchForm');
+                form.action = '/export_papers_repeat_report';
+                document.getElementById('batchPaperIds').value = ids.join(',');
+                let repeatLimit = document.getElementById('repeatLimit').value;
+                let limitInput = document.createElement('input');
+                limitInput.type = 'hidden';
+                limitInput.name = 'repeat_limit';
+                limitInput.value = repeatLimit;
+                form.appendChild(limitInput);
+                form.submit();
+                setTimeout(() => form.removeChild(limitInput), 1000);
+            }
+            function toggleAllPapers(cb){
+                document.querySelectorAll('.paper-checkbox').forEach(x=>x.checked=cb.checked);
+            }
+            </script>
+            <div style="margin-bottom:10px;text-align:right;">
+                <input type="checkbox" id="checkAll" onclick="toggleAllPapers(this)"> <label for="checkAll">鍏ㄩ€?/label>
+            </div>
+            
+            <div class="papers-grid">
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="75cf416a-e0a9-4166-8f12-46bbb316e9e4" style="float:right;transform:scale(1.3);margin-top:2px;">
+<div class="paper-title">SPCT-4-LL - 自动组卷_第10套</div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/75cf416a-e0a9-4166-8f12-46bbb316e9e4" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/75cf416a-e0a9-4166-8f12-46bbb316e9e4/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/75cf416a-e0a9-4166-8f12-46bbb316e9e4/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/75cf416a-e0a9-4166-8f12-46bbb316e9e4/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="3000c04f-ff9f-414d-a5bb-361ed17d1e8c" style="float:right;transform:scale(1.3);margin-top:2px;">
+<div class="paper-title">SPCT-4-LL - 自动组卷_第11套</div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/3000c04f-ff9f-414d-a5bb-361ed17d1e8c" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/3000c04f-ff9f-414d-a5bb-361ed17d1e8c/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/3000c04f-ff9f-414d-a5bb-361ed17d1e8c/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/3000c04f-ff9f-414d-a5bb-361ed17d1e8c/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="6a8fd055-dd05-4408-98ec-6bfdb0b0a2ea" style="float:right;transform:scale(1.3);margin-top:2px;">
+<div class="paper-title">SPCT-4-LL - 自动组卷_第12套</div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/6a8fd055-dd05-4408-98ec-6bfdb0b0a2ea" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/6a8fd055-dd05-4408-98ec-6bfdb0b0a2ea/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/6a8fd055-dd05-4408-98ec-6bfdb0b0a2ea/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/6a8fd055-dd05-4408-98ec-6bfdb0b0a2ea/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="96a5cc2b-b50c-47c6-b47f-73918db271fe" style="float:right;transform:scale(1.3);margin-top:2px;">
+                    <div class="paper-title">RLZY-4-LL - 鑷姩缁勫嵎_绗?3濂?/div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/96a5cc2b-b50c-47c6-b47f-73918db271fe" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/96a5cc2b-b50c-47c6-b47f-73918db271fe/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/96a5cc2b-b50c-47c6-b47f-73918db271fe/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/96a5cc2b-b50c-47c6-b47f-73918db271fe/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="2032bad4-04c9-4282-bf56-937762b42d41" style="float:right;transform:scale(1.3);margin-top:2px;">
+                    <div class="paper-title">RLZY-4-LL - 鑷姩缁勫嵎_绗?4濂?/div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/2032bad4-04c9-4282-bf56-937762b42d41" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/2032bad4-04c9-4282-bf56-937762b42d41/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/2032bad4-04c9-4282-bf56-937762b42d41/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/2032bad4-04c9-4282-bf56-937762b42d41/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="a4fcbd8e-cd65-4bfb-82ef-c50504243b16" style="float:right;transform:scale(1.3);margin-top:2px;">
+                    <div class="paper-title">RLZY-4-LL - 鑷姩缁勫嵎_绗?濂?/div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/a4fcbd8e-cd65-4bfb-82ef-c50504243b16" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/a4fcbd8e-cd65-4bfb-82ef-c50504243b16/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/a4fcbd8e-cd65-4bfb-82ef-c50504243b16/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/a4fcbd8e-cd65-4bfb-82ef-c50504243b16/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="a4dc58ba-699c-435b-b6e9-d8ba2e71d460" style="float:right;transform:scale(1.3);margin-top:2px;">
+                    <div class="paper-title">RLZY-4-LL - 鑷姩缁勫嵎_绗?濂?/div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/a4dc58ba-699c-435b-b6e9-d8ba2e71d460" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/a4dc58ba-699c-435b-b6e9-d8ba2e71d460/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/a4dc58ba-699c-435b-b6e9-d8ba2e71d460/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/a4dc58ba-699c-435b-b6e9-d8ba2e71d460/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="14be87c1-466c-44cf-8401-bcc9ffe8f811" style="float:right;transform:scale(1.3);margin-top:2px;">
+                    <div class="paper-title">RLZY-4-LL - 鑷姩缁勫嵎_绗?濂?/div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/14be87c1-466c-44cf-8401-bcc9ffe8f811" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/14be87c1-466c-44cf-8401-bcc9ffe8f811/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/14be87c1-466c-44cf-8401-bcc9ffe8f811/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/14be87c1-466c-44cf-8401-bcc9ffe8f811/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="b598fc9d-48a7-4152-ac0d-c07d77b68c0c" style="float:right;transform:scale(1.3);margin-top:2px;">
+                    <div class="paper-title">RLZY-4-LL - 鑷姩缁勫嵎_绗?濂?/div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/b598fc9d-48a7-4152-ac0d-c07d77b68c0c" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/b598fc9d-48a7-4152-ac0d-c07d77b68c0c/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/b598fc9d-48a7-4152-ac0d-c07d77b68c0c/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/b598fc9d-48a7-4152-ac0d-c07d77b68c0c/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="52eb80b7-4d14-4bea-aede-35b10d10f027" style="float:right;transform:scale(1.3);margin-top:2px;">
+                    <div class="paper-title">RLZY-4-LL - 鑷姩缁勫嵎_绗?濂?/div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/52eb80b7-4d14-4bea-aede-35b10d10f027" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/52eb80b7-4d14-4bea-aede-35b10d10f027/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/52eb80b7-4d14-4bea-aede-35b10d10f027/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/52eb80b7-4d14-4bea-aede-35b10d10f027/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="336242e7-7473-4027-866b-ae6a5b2239d9" style="float:right;transform:scale(1.3);margin-top:2px;">
+                    <div class="paper-title">RLZY-4-LL - 鑷姩缁勫嵎_绗?濂?/div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/336242e7-7473-4027-866b-ae6a5b2239d9" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/336242e7-7473-4027-866b-ae6a5b2239d9/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/336242e7-7473-4027-866b-ae6a5b2239d9/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/336242e7-7473-4027-866b-ae6a5b2239d9/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="2628d371-27ed-4f96-b71d-b97952353a2b" style="float:right;transform:scale(1.3);margin-top:2px;">
+                    <div class="paper-title">RLZY-4-LL - 鑷姩缁勫嵎_绗?濂?/div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/2628d371-27ed-4f96-b71d-b97952353a2b" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/2628d371-27ed-4f96-b71d-b97952353a2b/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/2628d371-27ed-4f96-b71d-b97952353a2b/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/2628d371-27ed-4f96-b71d-b97952353a2b/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="ec4e629c-cc4a-421d-9909-dd17f4ab54cd" style="float:right;transform:scale(1.3);margin-top:2px;">
+                    <div class="paper-title">RLZY-4-LL - 鑷姩缁勫嵎_绗?濂?/div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/ec4e629c-cc4a-421d-9909-dd17f4ab54cd" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/ec4e629c-cc4a-421d-9909-dd17f4ab54cd/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/ec4e629c-cc4a-421d-9909-dd17f4ab54cd/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/ec4e629c-cc4a-421d-9909-dd17f4ab54cd/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="paper-card">
+                    <input type="checkbox" class="paper-checkbox" value="e81ca4e8-06c9-4c62-a570-adca4aaee819" style="float:right;transform:scale(1.3);margin-top:2px;">
+                    <div class="paper-title">RLZY-4-LL - 鑷姩缁勫嵎_绗?濂?/div>
+                    <div class="paper-info">
+                        鍩轰簬鐭ヨ瘑鐐瑰垎甯冭嚜鍔ㄧ敓鎴愮殑璇曞嵎
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃搳 鎬诲垎: 100.0鍒?/span>
+                        <span>鈴憋笍 鏃堕暱: 120鍒嗛挓</span>
+                    </div>
+                    <div class="paper-stats">
+                        <span>馃幆 闅惧害: 涓瓑</span>
+                    </div>
+                    <div class="paper-actions">
+                        <a href="/paper/e81ca4e8-06c9-4c62-a570-adca4aaee819" class="btn btn-primary btn-sm">馃憗锔?鏌ョ湅</a>
+                        <form method="GET" action="/paper/e81ca4e8-06c9-4c62-a570-adca4aaee819/export" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃摜 瀵煎嚭</button>
+                        </form>
+                        <form method="GET" action="/paper/e81ca4e8-06c9-4c62-a570-adca4aaee819/export_excel" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-success btn-sm">馃搳 Excel瀵煎嚭</button>
+                        </form>
+                        <form method="POST" action="/paper/e81ca4e8-06c9-4c62-a570-adca4aaee819/delete" style="display: inline;" onsubmit="return confirm('纭畾瑕佸垹闄よ繖涓瘯鍗峰悧锛?)">
+                            <input type="hidden" name="csrf_token" value="Ijk4YzZhOWRmZGIxM2Q4MThlMjE2MDUwZDEzNTQ0MTgxZGE3MTMyMTYi.aQsgxg.F24mBbXOQB_hrNbgTfeSIcZVG7Q">
+                            <button type="submit" class="btn btn-danger btn-sm">馃棏锔?鍒犻櫎</button>
+                        </form>
+                    </div>
+                </div>
+                
+            </div>
+            
+        </div>
+    </div>
+</body>
+</html>

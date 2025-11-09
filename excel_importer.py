@@ -14,6 +14,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 from models import Question, QuestionBank
+import json
+import sys
 
 # 中文单行表头字段映射到数据库字段
 CHINESE_FIELD_MAPPING = {
@@ -40,63 +42,73 @@ CHINESE_FIELD_MAPPING = {
 
 # 必需字段列表（更新为支持实际Excel文件格式）
 REQUIRED_FIELDS = ['题库名称', '题型代码', '试题（题干）', '正确答案']
-# ID字段支持两种格式：'ID' 或 '试题ID'
 
-# 从standard_field_config.json加载标准配置
-import json
-import sys
-
+# 资源路径查找（兼容打包环境）
 def get_resource_path(relative_path):
-    """获取资源文件的绝对路径，兼容PyInstaller打包后的环境"""
+    """返回打包或源码环境下的资源文件绝对路径"""
     try:
-        # PyInstaller创建临时文件夹，并将路径存储在_MEIPASS中
-        base_path = sys._MEIPASS
-        resource_path = os.path.join(base_path, relative_path)
-        if os.path.exists(resource_path):
-            return resource_path
+        base_path = sys._MEIPASS  # type: ignore
     except Exception:
-        pass
-    
-    # 尝试多个可能的路径
-    possible_paths = [
-        # 开发环境下使用脚本所在目录
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), relative_path),
-        # 当前工作目录
-        os.path.join(os.getcwd(), relative_path),
-        # 可执行文件所在目录
-        os.path.join(os.path.dirname(sys.executable), relative_path),
-        # 相对路径
-        relative_path
-    ]
-    
-    for path in possible_paths:
-        if os.path.exists(path):
-            return path
-    
-    # 如果都找不到，抛出详细错误信息
-    raise FileNotFoundError(f"无法找到资源文件: {relative_path}。已尝试的路径: {possible_paths}")
+        base_path = os.path.dirname(__file__)
+    return os.path.join(base_path, relative_path)
 
-# 获取配置文件路径
+# 加载标准配置
 config_path = get_resource_path('standard_field_config.json')
 with open(config_path, 'r', encoding='utf-8') as f:
     config = json.load(f)
 
-# 标准配置
 STANDARD_QUESTION_TYPES = config['question_types']
 STANDARD_DIFFICULTY_CODES = config['difficulty_codes']
 STANDARD_CONSISTENCY_CODES = config['consistency_codes']
+
+# 列名别名（支持中文/英文/混排/换行/多余空格/全角空格）
+COLUMN_ALIASES = {
+    '题库名称': ['题库名称', '题库名称Question Bank Name', '题库名称\nQuestion Bank Name', 'Question Bank Name', '题库代码', '题库代码/Bank Code'],
+    'ID': ['ID', '试题ID', '试题ID\nQuestion ID', 'Question ID'],
+    '题型代码': ['题型代码', '题型', '题型代码\nQuestion Type Code', 'Question Type Code', '题型\nQuestion Type'],
+    '题号': ['题号', '题号Question Number', '题号\nQuestion Number', 'Question Number'],
+    '试题（题干）': ['试题（题干）', '题干', '试题题干', '试题（题干）\nQuestion Stem', 'Question Stem'],
+    '试题（选项A）': ['试题（选项A）', '选项A', 'A', '试题选项A'],
+    '试题（选项B）': ['试题（选项B）', '选项B', 'B', '试题选项B'],
+    '试题（选项C）': ['试题（选项C）', '选项C', 'C', '试题选项C'],
+    '试题（选项D）': ['试题（选项D）', '选项D', 'D', '试题选项D'],
+    '试题（选项E）': ['试题（选项E）', '选项E', 'E', '试题选项E'],
+    '图片位置': ['图片位置', '【图】及位置', '图片路径'],
+    '正确答案': ['正确答案', '答案', '正确答案\nCorrect Answer', 'Answer'],
+    '难度代码': ['难度代码', '难度', '难度代码\nDifficulty Code'],
+    '一致性代码': ['一致性代码', '一致性', '一致性代码\nConsistency Code'],
+    '解析': ['解析', '题目解析', '解析说明']
+}
+
+def _normalize(col: str) -> str:
+    """标准化列名（去空格/全角空格/换行）"""
+    if col is None:
+        return ''
+    s = str(col).replace('\n', ' ')
+    s = ' '.join(s.split())  # 合并多空格
+    s = s.replace('　', '')   # 去除全角空格
+    return s.strip()
+
+def build_column_mapping(columns):
+    """根据别名构建DataFrame列到标准列的映射。
+    返回: {原始列: 标准列}
+    """
+    mapping = {}
+    normalized_columns = {_normalize(c): c for c in columns}
+    for std_col, aliases in COLUMN_ALIASES.items():
+        for alias in aliases:
+            norm_alias = _normalize(alias)
+            if norm_alias in normalized_columns:
+                original = normalized_columns[norm_alias]
+                mapping[original] = std_col
+                break
+    return mapping
 
 def is_valid_bank_name(bank_name):
     """验证题库名称是否有效"""
     if not bank_name or pd.isna(bank_name):
         return False
     return len(str(bank_name).strip()) > 0
-
-def is_valid_question_id(question_id):
-    """验证试题ID是否有效"""
-    if not question_id or pd.isna(question_id):
-        return False
-    return len(str(question_id).strip()) > 0
 
 def is_valid_question_type(question_type):
     """验证题型代码是否有效"""
@@ -171,89 +183,35 @@ def is_valid_correct_answer(correct_answer):
     # 对于判断题和其他题型，允许任何非空答案
     return True
 
-def is_valid_difficulty_code(difficulty_code):
+def is_valid_difficulty_code(code):
     """验证难度代码是否有效"""
-    if not difficulty_code or pd.isna(difficulty_code):
-        return True  # 难度代码是可选的
-    
-    difficulty_str = str(difficulty_code).strip()
-    
-    # 检查是否是标准格式（如"3（中等）"）
-    if difficulty_str in STANDARD_DIFFICULTY_CODES.values():
-        return True
-    
-    # 检查是否是简单代码（如"3"）
-    if difficulty_str in STANDARD_DIFFICULTY_CODES.keys():
-        return True
-    
-    # 提取括号前的代码，例如从 "3（中等）" 中提取 "3"
-    if '（' in difficulty_str:
-        clean_code = difficulty_str.split('（')[0].strip()
-        return clean_code in STANDARD_DIFFICULTY_CODES.keys()
-    
-    # 检查是否是中文名称（如"容易"、"中等"）
-    chinese_difficulty_names = {
-        "很简单": "1",
-        "简单": "2", 
-        "容易": "2",  # 容易对应简单
-        "中等": "3",
-        "困难": "4",
-        "很难": "5"
-    }
-    
-    if difficulty_str in chinese_difficulty_names:
-        return True
-    
-    return False
+    if code is None or pd.isna(code):
+        return False
+    code_str = str(code).strip()
+    return code_str in STANDARD_DIFFICULTY_CODES
 
-def is_valid_consistency_code(consistency_code):
+def is_valid_consistency_code(code):
     """验证一致性代码是否有效"""
-    if not consistency_code or pd.isna(consistency_code):
-        return True  # 一致性代码是可选的
-    
-    consistency_str = str(consistency_code).strip()
-    
-    # 检查是否是标准格式（如"4（高）"）
-    if consistency_str in STANDARD_CONSISTENCY_CODES.values():
-        return True
-    
-    # 检查是否是简单代码（如"4"）
-    if consistency_str in STANDARD_CONSISTENCY_CODES.keys():
-        return True
-    
-    # 提取括号前的代码，例如从 "4（高）" 中提取 "4"
-    if '（' in consistency_str:
-        clean_code = consistency_str.split('（')[0].strip()
-        return clean_code in STANDARD_CONSISTENCY_CODES.keys()
-    
-    # 检查是否是中文名称（如"一致"、"高"）
-    chinese_consistency_names = {
-        "很低": "1",
-        "低": "2",
-        "中等": "3",
-        "高": "4",
-        "很高": "5",
-        "一致": "4"  # 一致对应高
-    }
-    
-    if consistency_str in chinese_consistency_names:
-        return True
-    
-    return False
+    if code is None or pd.isna(code):
+        return False
+    code_str = str(code).strip()
+    return code_str in STANDARD_CONSISTENCY_CODES
 
 def validate_excel_columns(df):
-    """验证Excel文件的列名是否符合要求"""
-    columns = df.columns.tolist()
+    """验证Excel文件的列名是否符合要求（含别名）"""
+    columns = list(df.columns)
     missing_required = []
     
     for required_field in REQUIRED_FIELDS:
-        if required_field not in columns:
+        # 只要别名中有任何一个匹配即可
+        aliases = COLUMN_ALIASES.get(required_field, [required_field])
+        found = False
+        for alias in aliases:
+            if _normalize(alias) in [_normalize(c) for c in columns]:
+                found = True
+                break
+        if not found:
             missing_required.append(required_field)
-    
-    # 特殊检查ID字段：支持'ID'或'试题ID'
-    has_id_field = 'ID' in columns or '试题ID' in columns
-    if not has_id_field:
-        missing_required.append('ID或试题ID')
     
     if missing_required:
         return False, f"缺少必需的列: {', '.join(missing_required)}"
@@ -261,18 +219,134 @@ def validate_excel_columns(df):
     return True, "列名验证通过"
 
 def clean_cell_value(value):
-    """清理单元格值"""
-    if pd.isna(value):
-        return None
+    """清理单元格值
+    - 将NaN/None统一为空字符串，避免数据库非空约束问题
+    - 字符串去除首尾空格
+    """
+    if value is None or pd.isna(value):
+        return ''
     if isinstance(value, str):
         return value.strip()
     return str(value).strip()
 
-def import_questions_from_excel(file_path, db_session):
-    """从Excel文件导入试题"""
+def load_excel_dataframe(file_path: str) -> pd.DataFrame:
+    """自动选择包含数据且列名有效的工作表并返回DataFrame。
+    - 优先选择同时满足：列名合法 + 至少有一行有效数据（题库名称/题干非空）
+    - 如果没有满足条件的工作表，则返回空DataFrame
+
+    函数级注释：为定位问题，增加调试输出，不对列名进行重命名，仅打印建议映射。
+    """
     try:
-        # 读取Excel文件
-        df = pd.read_excel(file_path, engine='openpyxl')
+        abs_path = os.path.abspath(file_path)
+        print(f"[导入调试] 读取Excel文件: {abs_path}")
+        xls = pd.ExcelFile(file_path, engine='openpyxl')
+        print(f"[导入调试] 可用工作表: {xls.sheet_names}")
+        for sheet in xls.sheet_names:
+            print(f"[导入调试] 尝试读取工作表: {sheet}")
+            df = xls.parse(sheet)
+            # 打印原始列信息
+            try:
+                print(f"[导入调试] 原始列名({sheet}): {list(df.columns)}")
+            except Exception:
+                pass
+            # 计算建议映射（不应用重命名，仅打印）
+            col_mapping = build_column_mapping(df.columns)
+            if col_mapping:
+                try:
+                    print(f"[导入调试] 建议列映射数量: {len(col_mapping)}")
+                    for _old, _new in list(col_mapping.items())[:10]:
+                        print(f"  - {_old} -> {_new}")
+                except Exception:
+                    pass
+            # 验证列
+            is_valid, _ = validate_excel_columns(df) if len(df.columns) > 0 else (False, '')
+            print(f"[导入调试] 列验证结果({sheet}): {is_valid}")
+            if not is_valid:
+                continue
+            # 判断是否存在有效数据行
+            if not df.empty:
+                # 以题库名称或题干是否非空为有效数据标志
+                has_data = False
+                name_col = '题库名称' if '题库名称' in df.columns else None
+                stem_col = '试题（题干）' if '试题（题干）' in df.columns else None
+                if name_col:
+                    has_data = df[name_col].astype(str).str.strip().replace({'nan': ''}).ne('').any()
+                if not has_data and stem_col:
+                    has_data = df[stem_col].astype(str).str.strip().replace({'nan': ''}).ne('').any()
+                try:
+                    print(f"[导入调试] 数据行数({sheet}): {len(df)}，是否存在有效数据: {has_data}")
+                    print(f"[导入调试] 前5行预览({sheet}):")
+                    print(df.head(5))
+                except Exception:
+                    pass
+                if has_data:
+                    print(f"[导入调试] 选用工作表: {sheet}")
+                    return df
+        # 没有找到合适工作表，返回空
+        print("[导入调试] 未找到满足条件的工作表")
+        return pd.DataFrame()
+    except Exception as e:
+        # 读取失败，返回空
+        print(f"[导入调试] 读取Excel失败: {e}")
+        return pd.DataFrame()
+
+def _extract_bank_code(bank_name: str) -> str:
+    """从题库名称中提取代码前缀（尽力而为）。
+    - 优先返回形如 'RLZY-3-LL' 的带短横线片段
+    - 否则返回去空格后的题库名称的首段
+    """
+    if not bank_name:
+        return 'BANK'
+    name = str(bank_name).strip()
+    # 查找包含-的片段
+    parts = [p for p in name.split() if '-' in p]
+    if parts:
+        return parts[0]
+    # 直接使用名称，去除空白
+    return name.replace(' ', '')
+
+def _generate_auto_id(bank_name: str, question_type_code: str, index_one_based: int) -> str:
+    """生成自动题目ID，确保唯一性（用于Excel缺少ID时）。
+    格式：<bank_code>-<type>-AUTO-<rowIndex3>-<yyMMddHHmmss>
+    """
+    bank_code = _extract_bank_code(bank_name)
+    type_code = (question_type_code or 'X').strip()
+    row_part = f"{index_one_based:03d}"
+    ts = datetime.datetime.now().strftime('%y%m%d%H%M%S')
+    return f"{bank_code}-{type_code}-AUTO-{row_part}-{ts}"
+
+def import_questions_from_excel(file_path, db_session, overwrite_duplicates: bool = False):
+    """从Excel文件导入试题
+    参数:
+        file_path (str): Excel文件路径
+        db_session: SQLAlchemy会话
+        overwrite_duplicates (bool): 是否覆盖已存在的试题
+    返回:
+        (success: bool, message: str, count: int, errors: list)
+    """
+    try:
+        # 读取Excel文件并自动选择有效工作表
+        df = load_excel_dataframe(file_path)
+        # 额外调试打印：绝对路径、列名、前5行
+        try:
+            print(f"[导入调试] 文件绝对路径: {os.path.abspath(file_path)}")
+            print(f"[导入调试] DataFrame列名: {list(df.columns)}")
+            print(f"[导入调试] DataFrame前5行预览:")
+            print(df.head(5))
+        except Exception as _e:
+            print(f"[导入调试] 打印DataFrame预览失败: {_e}")
+        
+        # 调试：打印列名与前几行关键字段
+        try:
+            print(f"[导入调试] 工作表列: {list(df.columns)}")
+            sample_cols = [c for c in ['题库名称', '题型代码', '试题（题干）', '正确答案', '难度代码', '一致性代码'] if c in df.columns]
+            if sample_cols:
+                print(f"[导入调试] 前3行样本: {df[sample_cols].head(3).to_dict(orient='records')}")
+        except Exception as _log_err:
+            print(f"[导入调试] 打印样本失败: {_log_err}")
+        
+        if df.empty:
+            return False, "Excel文件没有有效数据行或未找到有效工作表", 0, []
         
         # 验证列名
         is_valid, message = validate_excel_columns(df)
@@ -287,20 +361,24 @@ def import_questions_from_excel(file_path, db_session):
         # 逐行处理数据
         for index, row in df.iterrows():
             try:
-                # 清理数据
+                # 清理数据：只处理映射中定义的列
                 cleaned_row = {}
                 for col in df.columns:
                     if col in CHINESE_FIELD_MAPPING:
                         db_field = CHINESE_FIELD_MAPPING[col]
                         cleaned_row[db_field] = clean_cell_value(row[col])
                 
+                # 为可选字段设置默认值（难度/一致性不作为判断项）
+                # 数据库对难度有非空约束，缺省设为 '3'（中等）
+                if not cleaned_row.get('difficulty_code'):
+                    cleaned_row['difficulty_code'] = '3'
+                # 一致性代码允许为空，不强制默认；如需默认可设置为'3'
+                # if not cleaned_row.get('consistency_code'):
+                #     cleaned_row['consistency_code'] = '3'
+                
                 # 验证必需字段
                 if not is_valid_bank_name(cleaned_row.get('question_bank_name')):
                     errors.append(f"第{index+2}行: 题库名称无效")
-                    continue
-                
-                if not is_valid_question_id(cleaned_row.get('id')):
-                    errors.append(f"第{index+2}行: 试题ID无效")
                     continue
                 
                 if not is_valid_question_type(cleaned_row.get('question_type_code')):
@@ -315,15 +393,6 @@ def import_questions_from_excel(file_path, db_session):
                     errors.append(f"第{index+2}行: 正确答案无效")
                     continue
                 
-                # 验证可选字段
-                if not is_valid_difficulty_code(cleaned_row.get('difficulty_code')):
-                    errors.append(f"第{index+2}行: 难度代码无效")
-                    continue
-                
-                if not is_valid_consistency_code(cleaned_row.get('consistency_code')):
-                    errors.append(f"第{index+2}行: 一致性代码无效")
-                    continue
-                
                 # 检查题库是否存在，不存在则创建
                 bank_name = cleaned_row['question_bank_name']
                 question_bank = db_session.query(QuestionBank).filter_by(name=bank_name).first()
@@ -332,25 +401,38 @@ def import_questions_from_excel(file_path, db_session):
                     db_session.add(question_bank)
                     db_session.flush()  # 获取ID
                 
-                # 检查试题是否已存在
-                existing_question = db_session.query(Question).filter_by(
-                    id=cleaned_row['id'],
-                    question_bank_id=question_bank.id
-                ).first()
+                # 处理缺失的试题ID：自动生成
+                if not cleaned_row.get('id'):
+                    cleaned_row['id'] = _generate_auto_id(bank_name, cleaned_row.get('question_type_code'), cleaned_row.get('question_number'))
                 
+                existing_question = db_session.query(Question).filter_by(id=cleaned_row.get('id')).first()
                 if existing_question:
-                    # 更新现有试题
-                    for field, value in cleaned_row.items():
-                        if field != 'question_bank_name' and hasattr(existing_question, field):
-                            setattr(existing_question, field, value)
-                    existing_question.updated_at = datetime.datetime.now()
+                    if overwrite_duplicates:
+                        # 覆盖更新
+                        existing_question.question_bank_id = question_bank.id
+                        existing_question.question_type_code = cleaned_row.get('question_type_code')
+                        existing_question.question_number = cleaned_row.get('question_number')
+                        existing_question.question_stem = cleaned_row.get('question_stem')
+                        existing_question.option_a = cleaned_row.get('option_a')
+                        existing_question.option_b = cleaned_row.get('option_b')
+                        existing_question.option_c = cleaned_row.get('option_c')
+                        existing_question.option_d = cleaned_row.get('option_d')
+                        existing_question.option_e = cleaned_row.get('option_e')
+                        existing_question.image_location = cleaned_row.get('image_location')
+                        existing_question.correct_answer = cleaned_row.get('correct_answer')
+                        existing_question.difficulty_code = cleaned_row.get('difficulty_code')
+                        existing_question.consistency_code = cleaned_row.get('consistency_code')
+                        existing_question.analysis = cleaned_row.get('analysis')
+                        existing_question.updated_at = datetime.datetime.now()
+                        success_count += 1
+                    else:
+                        # 跳过重复
+                        continue
                 else:
-                    # 创建新试题
+                    # 创建新题目
                     question = Question(
                         id=cleaned_row.get('id'),
                         question_bank_id=question_bank.id,
-                        seq_num=cleaned_row.get('seq_num'),
-                        assessment_code=cleaned_row.get('assessment_code'),
                         question_type_code=cleaned_row.get('question_type_code'),
                         question_number=cleaned_row.get('question_number'),
                         question_stem=cleaned_row.get('question_stem'),
@@ -368,8 +450,7 @@ def import_questions_from_excel(file_path, db_session):
                         updated_at=datetime.datetime.now()
                     )
                     db_session.add(question)
-                
-                success_count += 1
+                    success_count += 1
                 
             except Exception as e:
                 errors.append(f"第{index+2}行: 处理错误 - {str(e)}")

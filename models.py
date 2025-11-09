@@ -1,10 +1,18 @@
-from sqlalchemy import create_engine, Column, String, Text, CHAR, DateTime, Enum as SAEnum, Integer, ForeignKey, Float
+from sqlalchemy import create_engine, Column, String, Text, CHAR, DateTime, Enum as SAEnum, Integer, ForeignKey, Float, Boolean
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.dialects.mysql import INTEGER # For MySQL specific integer types if needed
+from enum import Enum
 import datetime
 import uuid
 
 Base = declarative_base()
+
+# 定义试卷使用状态枚举
+class PaperUsageStatus(Enum):
+    DRAFT = "draft"          # 草稿状态，仅验证
+    VALIDATED = "validated"  # 已验证，待使用
+    USED = "used"            # 正式使用
+    CANCELLED = "cancelled"  # 已取消
 
 # Define ENUMs for codes if you prefer them over CHARs for better readability
 # class QuestionType(SAEnum):
@@ -54,9 +62,26 @@ class Question(Base):
     # 新增外键，关联到题库表
     question_bank_id = Column(String(36), ForeignKey('question_banks.id'), nullable=False, index=True)
     
+    # 新增使用状态字段
+    is_used = Column(Boolean, default=False, comment="是否已使用")
+    used_first_time = Column(DateTime, comment="首次使用时间")
+    used_paper_id = Column(String(36), ForeignKey('papers.id'), comment="首次使用的试卷ID")
+    
+    # 新增题目内容属性，用于快速访问
+    @property
+    def content(self):
+        """获取题目内容（题干）"""
+        return self.question_stem or ""
+    
+    @property
+    def question_content(self):
+        """获取题目内容（兼容旧代码）"""
+        return self.content
+    
     # 建立关系
     question_bank = relationship("QuestionBank", back_populates="questions")
     paper_questions = relationship("PaperQuestion", back_populates="question", cascade="all, delete-orphan")
+    first_used_paper = relationship("Paper", foreign_keys=[used_paper_id])
 
     @classmethod
     def validate_id_format(cls, id_str):
@@ -88,8 +113,15 @@ class Paper(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
     
+    # 新增使用状态字段
+    usage_status = Column(String(20), default='draft', comment="使用状态：draft/validated/used/cancelled")
+    usage_changed_at = Column(DateTime, comment="状态变更时间")
+    usage_changed_by = Column(String(100), comment="操作人")
+    
     # 关联试卷题目
     paper_questions = relationship("PaperQuestion", back_populates="paper", cascade="all, delete-orphan")
+    # 关联首次使用这些题目的试卷
+    first_used_questions = relationship("Question", back_populates="first_used_paper", foreign_keys="Question.used_paper_id")
     
     def __repr__(self):
         return f"<Paper(id='{self.id}', name='{self.name}')>"

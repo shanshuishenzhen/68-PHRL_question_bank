@@ -1,0 +1,492 @@
+
+<!DOCTYPE html>
+        <html lang="zh-CN">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>三级代码统计 - SPCT-4-LL - 自动组卷_第10套 - 题库管理系统</title>
+            <style>
+                body {
+                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                    margin: 0;
+                    padding: 20px;
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    min-height: 100vh;
+                }
+                .container {
+                    max-width: 1200px;
+                    margin: 0 auto;
+                    background: white;
+                    border-radius: 15px;
+                    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+                    overflow: hidden;
+                    padding: 30px;
+                }
+                .header {
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    color: white;
+                    padding: 30px;
+                    text-align: center;
+                    margin: -30px -30px 30px -30px;
+                }
+                .header h1 {
+                    margin: 0;
+                    font-size: 2.5em;
+                    font-weight: 300;
+                }
+                .nav {
+                    background: #f8f9fa;
+                    padding: 15px 30px;
+                    border-bottom: 1px solid #e9ecef;
+                    margin: -30px -30px 30px -30px;
+                }
+                .nav a {
+                    color: #495057;
+                    text-decoration: none;
+                    margin-right: 20px;
+                    padding: 8px 16px;
+                    border-radius: 20px;
+                    transition: all 0.3s ease;
+                }
+                .nav a:hover {
+                    background: #007bff;
+                    color: white;
+                }
+                .card {
+                    border: 1px solid #e9ecef;
+                    border-radius: 10px;
+                    margin-bottom: 20px;
+                }
+                .card-header {
+                    background: #f8f9fa;
+                    padding: 15px 20px;
+                    border-bottom: 1px solid #e9ecef;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                }
+                .card-body {
+                    padding: 20px;
+                }
+                .btn {
+                    padding: 8px 16px;
+                    border: none;
+                    border-radius: 20px;
+                    cursor: pointer;
+                    text-decoration: none;
+                    display: inline-block;
+                    transition: all 0.3s ease;
+                }
+                .btn-primary {
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    color: white;
+                }
+                .btn-outline-secondary {
+                    background: transparent;
+                    border: 1px solid #6c757d;
+                    color: #6c757d;
+                }
+                .btn-outline-secondary:hover {
+                    background: #6c757d;
+                    color: white;
+                }
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-top: 20px;
+                }
+                th, td {
+                    border: 1px solid #e9ecef;
+                    padding: 12px;
+                    text-align: left;
+                }
+                th {
+                    background: #f8f9fa;
+                    font-weight: 600;
+                }
+                tr:nth-child(even) {
+                    background: #f8f9fa;
+                }
+                tr:hover {
+                    background: #e9ecef;
+                }
+                .requirement-row {
+                    background-color: #f8f9fa;
+                }
+                .requirement-cell {
+                    background-color: #e3f2fd;
+                    font-weight: 600;
+                    color: #1976d2;
+                }
+                .positive-diff {
+                    background-color: #e8f5e8;
+                    color: #2e7d32;
+                    font-weight: 600;
+                }
+                .negative-diff {
+                    background-color: #ffebee;
+                    color: #c62828;
+                    font-weight: 600;
+                }
+                .zero-diff {
+                    background-color: #f3e5f5;
+                    color: #7b1fa2;
+                    font-weight: 600;
+                }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>馃搳 涓夌骇浠ｇ爜缁熻</h1>
+<p>SPCT-4-LL - 自动组卷_第10套</p>
+                </div>
+                
+                <div class="nav">
+                    <a href="/">馃彔 棣栭〉</a>
+                    <a href="/papers">馃搵 璇曞嵎绠＄悊</a>
+                    <a href="/paper/75cf416a-e0a9-4166-8f12-46bbb316e9e4">馃摑 杩斿洖璇曞嵎璇︽儏</a>
+                </div>
+                
+                <div class="content">
+<h2>试卷三级代码统计 - SPCT-4-LL - 自动组卷_第10套</h2>
+                    <p>姝ら〉闈㈡樉绀鸿瘯鍗蜂腑棰樼洰鐨勪笁绾т唬鐮佸垎甯冩儏鍐碉紝鍙敤浜庝笌缁勫嵎妯℃澘杩涜姣斿銆?/p>
+                    
+                    <div class="alert alert-info" style="background: #e3f2fd; border: 1px solid #bbdefb; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                        <h4 style="margin: 0 0 10px 0; color: #1976d2;">馃搳 棰滆壊璇存槑</h4>
+                        <ul style="margin: 0; padding-left: 20px;">
+                            <li><span style="background: #e3f2fd; color: #1976d2; padding: 2px 6px; border-radius: 3px; font-weight: 600;">钃濊壊鑳屾櫙</span>锛氱粍棰橀渶姹傜殑涓夌骇浠ｇ爜鍊?/li>
+                            <li><span style="background: #e8f5e8; color: #2e7d32; padding: 2px 6px; border-radius: 3px; font-weight: 600;">缁胯壊</span>锛氬疄闄呮瘮閲嶉珮浜庨渶姹傛瘮閲?/li>
+                            <li><span style="background: #ffebee; color: #c62828; padding: 2px 6px; border-radius: 3px; font-weight: 600;">绾㈣壊</span>锛氬疄闄呮瘮閲嶄綆浜庨渶姹傛瘮閲?/li>
+                            <li><span style="background: #f3e5f5; color: #7b1fa2; padding: 2px 6px; border-radius: 3px; font-weight: 600;">绱壊</span>锛氬疄闄呮瘮閲嶇瓑浜庨渶姹傛瘮閲?/li>
+                        </ul>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 style="margin: 0;">涓夌骇浠ｇ爜鍒嗗竷</h3>
+                            <a href="/paper/75cf416a-e0a9-4166-8f12-46bbb316e9e4" class="btn btn-outline-secondary">杩斿洖璇曞嵎璇︽儏</a>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>3绾т唬鐮?br>Level 3 Code</th>
+                                            <th>瀹為檯姣旈噸(%)<br>Actual Proportion (%)</th>
+                                            <th>缁勯闇€姹?%)<br>Required Proportion (%)</th>
+                                            <th>宸紓<br>Difference</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        
+                                        <tr >
+                                            <td>A-A-A</td>
+                                            <td>8.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>A-A-B</td>
+                                            <td>3.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>A-B-B</td>
+                                            <td>5.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>A-B-C</td>
+                                            <td>12.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>A-B-D</td>
+                                            <td>3.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>A-B-E</td>
+                                            <td>2.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-A-A</td>
+                                            <td>1.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-A-B</td>
+                                            <td>3.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-A-C</td>
+                                            <td>1.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-A-D</td>
+                                            <td>4.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-A-E</td>
+                                            <td>1.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-B-A</td>
+                                            <td>16.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-B-B</td>
+                                            <td>3.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-B-C</td>
+                                            <td>1.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-B-D</td>
+                                            <td>3.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-C-C</td>
+                                            <td>6.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-C-D</td>
+                                            <td>3.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-D-A</td>
+                                            <td>6.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-D-B</td>
+                                            <td>2.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                        <tr >
+                                            <td>B-D-C</td>
+                                            <td>3.0</td>
+                                            <td >
+                                                
+                                                    0
+                                                
+                                            </td>
+                                            <td class="">
+                                                
+                                                    -
+                                                
+                                            </td>
+                                        </tr>
+                                        
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </body>
+        </html>
+        
